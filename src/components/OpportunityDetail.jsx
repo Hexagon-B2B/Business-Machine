@@ -180,7 +180,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
           {goCompany && row.company_id && <button type="button" className="btn" onClick={() => goCompany(row.company_id)}>Open company</button>}
           <button type="button" className="btn" onClick={() => setShowQuote(s => !s)}>{showQuote ? 'Hide quotations' : 'Show quotations'}</button>
           <button type="button" className="btn" onClick={onClose}>← Back to list</button>
-          <button type="button" className="btn" style={{ marginLeft: 'auto', color: '#b91c1c', borderColor: '#fecaca' }} disabled={saving} onClick={softDeleteOpportunity}>Delete</button>
+          <button type="button" className="btn" style={{ marginLeft: 'auto', color: '#b91c1c', borderColor: '#fecaca' }} disabled={saving} onClick={softDeleteOpportunity}>Delete → Trash</button>
         </div>
         <Actions saving={saving} onCancel={onClose} label="Save deal details" />
       </form>

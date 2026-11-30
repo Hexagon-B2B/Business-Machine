@@ -77,11 +77,6 @@ function numOrBlank(v) {
   return Number.isNaN(n) ? '' : n
 }
 
-/**
- * One row per dispatched line (invoice mapped from that dispatch),
- * or full latest quote lines when no dispatches exist.
- * Columns: PO No | Invoice No | Invoice date | Item Description | Transfer price per unit | Customer price | Qty | Vendor Name
- */
 function buildWonInvoicesTsv(opps) {
   const header = ['PO No', 'Invoice No', 'Invoice date', 'Item Description', 'Transfer price per unit', 'Customer price', 'Qty', 'Vendor Name']
   const lines = [header.join('\t')]
@@ -125,7 +120,6 @@ function buildWonInvoicesTsv(opps) {
       if (any) continue
     }
 
-    // No dispatches: one set of lines from latest quote + deal-level invoice
     const invNo = String(meta.invoice_no || '').trim()
     const invDate = meta.invoice_date ? String(meta.invoice_date).slice(0, 10) : ''
     const q = latestQuote(o)
@@ -178,7 +172,6 @@ export default function Opportunities({ go }) {
 
   useEffect(() => { load() }, [page, sortKey, sortDir, stageFilter, view])
 
-  // Load company contacts for create form (same as company page flow)
   useEffect(() => {
     if (!showCreate || !form.company_id) { setCreateContacts([]); return }
     let cancelled = false
@@ -315,6 +308,33 @@ export default function Opportunities({ go }) {
     setCopyBusy(false)
   }
 
+  async function softDeleteSelected() {
+    const ids = Array.from(selectedIds)
+    if (!ids.length) {
+      setFlash('Select one or more rows in List view first, then Delete.')
+      setTimeout(() => setFlash(''), 3500)
+      return
+    }
+    if (!window.confirm(`Move ${ids.length} selected opportunity(ies) to Trash?`)) return
+    setCopyBusy(true)
+    setErr('')
+    try {
+      const payload = { state: 'deleted', deleted_at: new Date().toISOString() }
+      let { error } = await supabase.from('opportunities').update(payload).in('id', ids)
+      if (error && /deleted_at/i.test(error.message || '')) {
+        ;({ error } = await supabase.from('opportunities').update({ state: 'deleted' }).in('id', ids))
+      }
+      if (error) throw error
+      setSelectedIds(new Set())
+      setFlash(`Moved ${ids.length} to Trash. Restore from Deleted items if needed.`)
+      setTimeout(() => setFlash(''), 4000)
+      load()
+    } catch (e) {
+      setErr(e.message || 'Delete failed')
+    }
+    setCopyBusy(false)
+  }
+
   const boardCols = OPP_STAGES.filter(s => s !== 'won' && s !== 'lost')
 
   return (
@@ -332,9 +352,19 @@ export default function Opportunities({ go }) {
               className="btn"
               disabled={copyBusy}
               onClick={copyWonForExcel}
-              title="Select rows in List, then copy PO No, Invoice No/date, items, transfer, customer price, qty, vendor (one row per dispatch line)"
+              title="Select rows in List, then copy for Excel"
             >
               {copyBusy ? 'Copying…' : `Copy selected won (${selectedIds.size})`}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={copyBusy || selectedIds.size === 0}
+              onClick={softDeleteSelected}
+              title="Move selected opportunities to Trash"
+              style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+            >
+              Delete selected ({selectedIds.size})
             </button>
             <button type="button" className="btn primary" onClick={() => { setForm(emptyOppForm()); setCreateContacts([]); setShowCreate(true) }}>+ New opportunity</button>
           </div>

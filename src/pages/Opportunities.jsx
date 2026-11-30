@@ -34,6 +34,71 @@ function formatInr(n) {
   return '₹' + Math.round(Number(n)).toLocaleString('en-IN')
 }
 
+function latestQuote(o) {
+  const quotes = o?.metadata?.quotes
+  if (!Array.isArray(quotes) || !quotes.length) return null
+  return [...quotes].sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0]
+}
+
+function invoiceDateForOpp(o) {
+  const meta = o?.metadata || {}
+  if (meta.invoice_date) return String(meta.invoice_date).slice(0, 10)
+  const dispatches = Array.isArray(meta.dispatches) ? meta.dispatches : []
+  for (const d of dispatches) {
+    if (d?.invoice_date) return String(d.invoice_date).slice(0, 10)
+  }
+  return ''
+}
+
+function invoiceNoForOpp(o) {
+  const meta = o?.metadata || {}
+  if (meta.invoice_no) return String(meta.invoice_no).trim()
+  const dispatches = Array.isArray(meta.dispatches) ? meta.dispatches : []
+  for (const d of dispatches) {
+    if (d?.invoice_no) return String(d.invoice_no).trim()
+  }
+  return ''
+}
+
+function itemDescription(it) {
+  const name = (it.product_name || '').trim() || 'Item'
+  const extra = [it.brand, it.specification, it.model_part_no].filter(Boolean).join(' · ')
+  return extra ? `${name} (${extra})` : name
+}
+
+/** TSV rows for all won opportunities — Invoice No, Invoice date, Item Description, Transfer price per unit, Customer price, Qty */
+function buildWonInvoicesTsv(opps) {
+  const header = ['Invoice No', 'Invoice date', 'Item Description', 'Transfer price per unit', 'Customer price', 'Qty']
+  const lines = [header.join('\t')]
+  for (const o of opps || []) {
+    const invNo = invoiceNoForOpp(o)
+    const invDate = invoiceDateForOpp(o)
+    const q = latestQuote(o)
+    const items = (q?.quotation_items || []).filter(it => {
+      const t = it.line_type || 'product'
+      return t === 'product' || t === 'upgrade' || t === 'charge'
+    })
+    if (!items.length) {
+      lines.push([invNo, invDate, (o.name || 'Won opportunity') + ' (no quote lines)', '', '', ''].join('\t'))
+      continue
+    }
+    for (const it of items) {
+      const tp = it.transfer_price ?? it.cost_price
+      const cp = it.customer_price ?? it.unit_price
+      const qty = it.quantity != null && it.quantity !== '' ? Number(it.quantity) : 1
+      lines.push([
+        invNo,
+        invDate,
+        itemDescription(it),
+        tp !== '' && tp != null && !Number.isNaN(Number(tp)) ? Number(tp) : '',
+        cp !== '' && cp != null && !Number.isNaN(Number(cp)) ? Number(cp) : '',
+        Number.isNaN(qty) ? 1 : qty,
+      ].join('\t'))
+    }
+  }
+  return lines.join('\n')
+}
+
 export default function Opportunities({ go }) {
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
@@ -51,6 +116,7 @@ export default function Opportunities({ go }) {
   const [saving, setSaving] = useState(false)
   const [flash, setFlash] = useState('')
   const [err, setErr] = useState('')
+  const [copyBusy, setCopyBusy] = useState(false)
 
   useEffect(() => { load() }, [page, sortKey, sortDir, stageFilter, view])
 
@@ -137,6 +203,35 @@ export default function Opportunities({ go }) {
     load()
   }
 
+  async function copyWonForExcel() {
+    setCopyBusy(true)
+    setErr('')
+    try {
+      const { data, error } = await supabase
+        .from('opportunities')
+        .select('id, name, stage, metadata, companies(name)')
+        .eq('stage', 'won')
+        .neq('state', 'deleted')
+        .order('created_at', { ascending: false })
+        .limit(2000)
+      if (error) throw error
+      const rows = data || []
+      if (!rows.length) {
+        setFlash('No won opportunities to copy.')
+        setTimeout(() => setFlash(''), 3000)
+        setCopyBusy(false)
+        return
+      }
+      const tsv = buildWonInvoicesTsv(rows)
+      await navigator.clipboard.writeText(tsv)
+      setFlash(`Copied ${rows.length} won opportunity line(s) for Excel. Paste into your sheet.`)
+      setTimeout(() => setFlash(''), 4000)
+    } catch (e) {
+      setErr(e.message || 'Could not copy won invoices')
+    }
+    setCopyBusy(false)
+  }
+
   const boardCols = OPP_STAGES.filter(s => s !== 'won' && s !== 'lost')
 
   return (
@@ -149,6 +244,9 @@ export default function Opportunities({ go }) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className={`btn ${view === 'board' ? 'primary' : ''}`} onClick={() => setView('board')}>Board</button>
             <button type="button" className={`btn ${view === 'list' ? 'primary' : ''}`} onClick={() => setView('list')}>List</button>
+            <button type="button" className="btn" disabled={copyBusy} onClick={copyWonForExcel} title="Copy Invoice No, date, items, transfer, customer rate, qty for all Won deals">
+              {copyBusy ? 'Copying…' : 'Copy won for Excel'}
+            </button>
             <button type="button" className="btn primary" onClick={() => { setForm(emptyOppForm()); setCreateContacts([]); setShowCreate(true) }}>+ New opportunity</button>
           </div>
         }

@@ -234,7 +234,8 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
         : (g.packageUnitBeforeMin || 0)
       let markup = ''
       if (basis > 0) {
-        markup = Math.round(((rate / basis) - 1) * 10000) / 100
+        // Keep high precision so rate → % → rate does not drift by paise
+        markup = Math.round(((rate / basis) - 1) * 1e10) / 1e8
       }
       items = items.map(it => it.id === parentId ? { ...it, customer_price: rate, margin_pct: markup } : it)
       return { ...f, items }
@@ -251,7 +252,8 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
           return { ...it, customer_price: raw, margin_pct: '', min_margin_pct: '' }
         }
         const tp = Number(it.transfer_price) || 0
-        const markup = tp > 0 ? Math.round(((sell / tp) - 1) * 10000) / 100 : 0
+        // High precision so sell → % → sell does not drift by paise
+        const markup = tp > 0 ? Math.round(((sell / tp) - 1) * 1e10) / 1e8 : 0
         return { ...it, customer_price: sell, margin_pct: markup, min_margin_pct: markup }
       })
       const changed = items.find(it => it.id === id)

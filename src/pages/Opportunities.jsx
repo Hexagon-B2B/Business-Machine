@@ -40,46 +40,100 @@ function latestQuote(o) {
   return [...quotes].sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0]
 }
 
-function invoiceDateForOpp(o) {
+function poNoForOpp(o) {
   const meta = o?.metadata || {}
-  if (meta.invoice_date) return String(meta.invoice_date).slice(0, 10)
-  const dispatches = Array.isArray(meta.dispatches) ? meta.dispatches : []
-  for (const d of dispatches) {
-    if (d?.invoice_date) return String(d.invoice_date).slice(0, 10)
-  }
-  return ''
-}
-
-function invoiceNoForOpp(o) {
-  const meta = o?.metadata || {}
-  if (meta.invoice_no) return String(meta.invoice_no).trim()
-  const dispatches = Array.isArray(meta.dispatches) ? meta.dispatches : []
-  for (const d of dispatches) {
-    if (d?.invoice_no) return String(d.invoice_no).trim()
-  }
-  return ''
+  return String(meta.purchase_order_no || o.purchase_order_no || '').trim()
 }
 
 function itemDescription(it) {
+  if (!it) return 'Item'
   const name = (it.product_name || '').trim() || 'Item'
   const extra = [it.brand, it.specification, it.model_part_no].filter(Boolean).join(' · ')
   return extra ? `${name} (${extra})` : name
 }
 
-/** TSV rows for all won opportunities — Invoice No, Invoice date, Item Description, Transfer price per unit, Customer price, Qty */
+function quoteItemMap(o) {
+  const q = latestQuote(o)
+  const map = new Map()
+  for (const it of (q?.quotation_items || [])) {
+    if (it?.id) map.set(String(it.id), it)
+    const key = (it.product_name || '').trim().toLowerCase()
+    if (key && !map.has('name:' + key)) map.set('name:' + key, it)
+  }
+  return map
+}
+
+function resolveQuoteItem(map, line) {
+  if (!line) return null
+  if (line.item_id && map.has(String(line.item_id))) return map.get(String(line.item_id))
+  const name = (line.product_name || '').trim().toLowerCase()
+  if (name && map.has('name:' + name)) return map.get('name:' + name)
+  return null
+}
+
+function numOrBlank(v) {
+  if (v === '' || v == null) return ''
+  const n = Number(v)
+  return Number.isNaN(n) ? '' : n
+}
+
+/**
+ * One row per dispatched line (invoice mapped from that dispatch),
+ * or full latest quote lines when no dispatches exist.
+ * Columns: PO No | Invoice No | Invoice date | Item Description | Transfer price per unit | Customer price | Qty
+ */
 function buildWonInvoicesTsv(opps) {
-  const header = ['Invoice No', 'Invoice date', 'Item Description', 'Transfer price per unit', 'Customer price', 'Qty']
+  const header = ['PO No', 'Invoice No', 'Invoice date', 'Item Description', 'Transfer price per unit', 'Customer price', 'Qty']
   const lines = [header.join('\t')]
+
   for (const o of opps || []) {
-    const invNo = invoiceNoForOpp(o)
-    const invDate = invoiceDateForOpp(o)
+    const po = poNoForOpp(o)
+    const meta = o?.metadata || {}
+    const dispatches = Array.isArray(meta.dispatches) ? meta.dispatches : []
+    const map = quoteItemMap(o)
+
+    if (dispatches.length) {
+      let any = false
+      for (const d of dispatches) {
+        const invNo = String(d.invoice_no || meta.invoice_no || '').trim()
+        const invDate = d.invoice_date ? String(d.invoice_date).slice(0, 10) : (meta.invoice_date ? String(meta.invoice_date).slice(0, 10) : '')
+        const dLines = Array.isArray(d.lines) ? d.lines : []
+        if (!dLines.length) {
+          lines.push([po, invNo, invDate, (d.label || 'Dispatch') + ' (no lines)', '', '', ''].join('\t'))
+          any = true
+          continue
+        }
+        for (const ln of dLines) {
+          const it = resolveQuoteItem(map, ln)
+          const desc = it ? itemDescription(it) : (ln.product_name || 'Item')
+          const tp = it ? (it.transfer_price ?? it.cost_price) : ''
+          const cp = it ? (it.customer_price ?? it.unit_price) : ''
+          const qty = ln.qty != null && ln.qty !== '' ? Number(ln.qty) : (it?.quantity ?? 1)
+          lines.push([
+            po,
+            invNo,
+            invDate,
+            desc,
+            numOrBlank(tp),
+            numOrBlank(cp),
+            Number.isNaN(Number(qty)) ? 1 : Number(qty),
+          ].join('\t'))
+          any = true
+        }
+      }
+      if (any) continue
+    }
+
+    // No dispatches: one set of lines from latest quote + deal-level invoice
+    const invNo = String(meta.invoice_no || '').trim()
+    const invDate = meta.invoice_date ? String(meta.invoice_date).slice(0, 10) : ''
     const q = latestQuote(o)
     const items = (q?.quotation_items || []).filter(it => {
       const t = it.line_type || 'product'
       return t === 'product' || t === 'upgrade' || t === 'charge'
     })
     if (!items.length) {
-      lines.push([invNo, invDate, (o.name || 'Won opportunity') + ' (no quote lines)', '', '', ''].join('\t'))
+      lines.push([po, invNo, invDate, (o.name || 'Won opportunity') + ' (no quote lines)', '', '', ''].join('\t'))
       continue
     }
     for (const it of items) {
@@ -87,11 +141,12 @@ function buildWonInvoicesTsv(opps) {
       const cp = it.customer_price ?? it.unit_price
       const qty = it.quantity != null && it.quantity !== '' ? Number(it.quantity) : 1
       lines.push([
+        po,
         invNo,
         invDate,
         itemDescription(it),
-        tp !== '' && tp != null && !Number.isNaN(Number(tp)) ? Number(tp) : '',
-        cp !== '' && cp != null && !Number.isNaN(Number(cp)) ? Number(cp) : '',
+        numOrBlank(tp),
+        numOrBlank(cp),
         Number.isNaN(qty) ? 1 : qty,
       ].join('\t'))
     }
@@ -117,6 +172,7 @@ export default function Opportunities({ go }) {
   const [flash, setFlash] = useState('')
   const [err, setErr] = useState('')
   const [copyBusy, setCopyBusy] = useState(false)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
 
   useEffect(() => { load() }, [page, sortKey, sortDir, stageFilter, view])
 
@@ -188,6 +244,26 @@ export default function Opportunities({ go }) {
     else { setSortKey(key); setSortDir('asc') }
   }
 
+  function toggleSelect(id) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleSelectAll(rows, select) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      for (const r of rows || []) {
+        if (select) next.add(r.id)
+        else next.delete(r.id)
+      }
+      return next
+    })
+  }
+
   async function handleCreate(e) {
     e.preventDefault()
     setSaving(true); setErr('')
@@ -207,25 +283,30 @@ export default function Opportunities({ go }) {
     setCopyBusy(true)
     setErr('')
     try {
-      const { data, error } = await supabase
-        .from('opportunities')
-        .select('id, name, stage, metadata, companies(name)')
-        .eq('stage', 'won')
-        .neq('state', 'deleted')
-        .order('created_at', { ascending: false })
-        .limit(2000)
-      if (error) throw error
-      const rows = data || []
-      if (!rows.length) {
-        setFlash('No won opportunities to copy.')
-        setTimeout(() => setFlash(''), 3000)
+      const ids = Array.from(selectedIds)
+      if (!ids.length) {
+        setFlash('Select one or more rows first (List view → checkboxes), then copy.')
+        setTimeout(() => setFlash(''), 4000)
         setCopyBusy(false)
         return
       }
-      const tsv = buildWonInvoicesTsv(rows)
+      const { data, error } = await supabase
+        .from('opportunities')
+        .select('id, name, stage, metadata, companies(name)')
+        .in('id', ids)
+        .neq('state', 'deleted')
+      if (error) throw error
+      const won = (data || []).filter(r => String(r.stage || '').toLowerCase() === 'won')
+      if (!won.length) {
+        setFlash('None of the selected rows are Won. Filter to Won, select rows, then copy.')
+        setTimeout(() => setFlash(''), 4000)
+        setCopyBusy(false)
+        return
+      }
+      const tsv = buildWonInvoicesTsv(won)
       await navigator.clipboard.writeText(tsv)
-      setFlash(`Copied ${rows.length} won opportunity line(s) for Excel. Paste into your sheet.`)
-      setTimeout(() => setFlash(''), 4000)
+      setFlash(`Copied ${won.length} selected won deal(s) for Excel (PO + invoice per dispatch). Paste into your sheet.`)
+      setTimeout(() => setFlash(''), 4500)
     } catch (e) {
       setErr(e.message || 'Could not copy won invoices')
     }
@@ -244,8 +325,14 @@ export default function Opportunities({ go }) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className={`btn ${view === 'board' ? 'primary' : ''}`} onClick={() => setView('board')}>Board</button>
             <button type="button" className={`btn ${view === 'list' ? 'primary' : ''}`} onClick={() => setView('list')}>List</button>
-            <button type="button" className="btn" disabled={copyBusy} onClick={copyWonForExcel} title="Copy Invoice No, date, items, transfer, customer rate, qty for all Won deals">
-              {copyBusy ? 'Copying…' : 'Copy won for Excel'}
+            <button
+              type="button"
+              className="btn"
+              disabled={copyBusy}
+              onClick={copyWonForExcel}
+              title="Select rows in List, then copy PO No, Invoice No/date, items, transfer, customer price, qty (one row per dispatch line)"
+            >
+              {copyBusy ? 'Copying…' : `Copy selected won (${selectedIds.size})`}
             </button>
             <button type="button" className="btn primary" onClick={() => { setForm(emptyOppForm()); setCreateContacts([]); setShowCreate(true) }}>+ New opportunity</button>
           </div>
@@ -257,7 +344,7 @@ export default function Opportunities({ go }) {
       {view === 'list' && (
         <FilterTabs
           value={stageFilter}
-          onChange={v => { setStageFilter(v); setPage(1) }}
+          onChange={v => { setStageFilter(v); setPage(1); setSelectedIds(new Set()) }}
           options={[
             { value: 'open', label: 'Open' },
             { value: 'closed', label: 'Closed' },
@@ -291,6 +378,10 @@ export default function Opportunities({ go }) {
         </div>
       ) : (
         <DataTable
+          selectable
+          selectedIds={selectedIds}
+          onToggleSelect={toggleSelect}
+          onToggleSelectAll={toggleSelectAll}
           columns={[
             { key: 'name', label: 'Opportunity', bold: true },
             { key: 'company', label: 'Company', render: r => r.companies?.name ? (

@@ -1,36 +1,5 @@
-import { useState } from 'react'
-
-function loadVendorsFromStorage() {
-  try {
-    const raw = JSON.parse(localStorage.getItem('hexagon_vendors') || '[]')
-    return Array.isArray(raw) ? raw : []
-  } catch { return [] }
-}
-
-function saveVendorToStorage(v, existingId) {
-  const list = loadVendorsFromStorage()
-  if (existingId) {
-    const next = list.map(x => String(x.id) === String(existingId) ? {
-      ...x,
-      name: v.name || x.name,
-      legal_name: v.legal_name != null ? v.legal_name : (x.legal_name || ''),
-      location: v.location != null ? v.location : (x.location || ''),
-      brands: v.brands != null ? v.brands : (x.brands || ''),
-    } : x)
-    localStorage.setItem('hexagon_vendors', JSON.stringify(next))
-    return next
-  }
-  if (list.some(x => String(x.name).toLowerCase() === String(v.name).toLowerCase())) return list
-  const next = [...list, {
-    id: 'v_' + Date.now().toString(36),
-    name: v.name,
-    legal_name: v.legal_name || '',
-    location: v.location || '',
-    brands: v.brands || '',
-  }]
-  localStorage.setItem('hexagon_vendors', JSON.stringify(next))
-  return next
-}
+import { useState, useEffect } from 'react'
+import { loadVendors, saveVendor, loadVendorsFromStorage } from '../lib/vendors'
 
 export function VendorSelect({ value, onChange, vendors = [], onVendorsChange }) {
   const [q, setQ] = useState('')
@@ -38,7 +7,23 @@ export function VendorSelect({ value, onChange, vendors = [], onVendorsChange })
   const [hi, setHi] = useState(0)
   const [editVendor, setEditVendor] = useState(null)
   const [editForm, setEditForm] = useState({ name: '', legal_name: '', location: '', brands: '' })
-  const list = vendors.length ? vendors : loadVendorsFromStorage()
+  const [list, setList] = useState(() => (vendors && vendors.length ? vendors : loadVendorsFromStorage()))
+
+  useEffect(() => {
+    if (vendors && vendors.length) {
+      setList(vendors)
+      return
+    }
+    let cancelled = false
+    loadVendors().then(rows => {
+      if (!cancelled) {
+        setList(rows)
+        onVendorsChange && onVendorsChange(rows)
+      }
+    })
+    return () => { cancelled = true }
+  }, [vendors])
+
   const term = (q || value || '').trim().toLowerCase()
   const filtered = !term
     ? list.slice(0, 40)
@@ -54,13 +39,16 @@ export function VendorSelect({ value, onChange, vendors = [], onVendorsChange })
     setQ('')
     setOpen(false)
   }
-  function addNew() {
+
+  async function addNew() {
     const name = (q || value || '').trim()
     if (!name) return
-    const next = saveVendorToStorage({ name })
+    const next = await saveVendor({ name })
+    setList(next)
     onVendorsChange && onVendorsChange(next)
     pick(name)
   }
+
   function openEdit(v, e) {
     e.preventDefault()
     e.stopPropagation()
@@ -73,9 +61,11 @@ export function VendorSelect({ value, onChange, vendors = [], onVendorsChange })
     })
     setOpen(false)
   }
-  function saveEdit() {
+
+  async function saveEdit() {
     if (!editVendor || !(editForm.name || '').trim()) return
-    const next = saveVendorToStorage(editForm, editVendor.id)
+    const next = await saveVendor(editForm, editVendor.id)
+    setList(next)
     onVendorsChange && onVendorsChange(next)
     if (value === editVendor.name && editForm.name !== editVendor.name) {
       onChange(editForm.name)
@@ -91,7 +81,7 @@ export function VendorSelect({ value, onChange, vendors = [], onVendorsChange })
         placeholder="Search vendor or type new…"
         onFocus={() => { setOpen(true); setQ(value || ''); setHi(0) }}
         onChange={e => { setQ(e.target.value); setOpen(true); setHi(0); onChange(e.target.value) }}
-        onBlur={() => setTimeout(() => setOpen(false), 180)}
+        onBlur={() => setTimeout(() => setOpen(false), 220)}
         onKeyDown={e => {
           if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) { setOpen(true); return }
           if (!open) return
@@ -112,16 +102,18 @@ export function VendorSelect({ value, onChange, vendors = [], onVendorsChange })
       />
       {open && (
         <div style={{
-          position: 'absolute', zIndex: 40, left: 0, right: 0, top: '100%',
+          position: 'absolute', zIndex: 200, left: 0, right: 0, top: '100%',
           background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8,
-          boxShadow: '0 8px 24px rgba(15,23,42,0.12)', maxHeight: 240, overflow: 'auto',
+          boxShadow: '0 8px 24px rgba(15,23,42,0.18)', maxHeight: 240, overflow: 'auto',
+          WebkitOverflowScrolling: 'touch',
         }}>
           {filtered.map((v, idx) => (
             <div key={v.id || v.name} style={{ display: 'flex', alignItems: 'stretch', borderBottom: '1px solid #f1f5f9', background: idx === hi ? '#dbeafe' : 'transparent' }}
               onMouseEnter={() => setHi(idx)}>
               <button type="button"
-                style={{ flex: 1, textAlign: 'left', padding: '8px 10px', border: 0, background: 'transparent', cursor: 'pointer', fontSize: 13 }}
+                style={{ flex: 1, textAlign: 'left', padding: '10px 12px', border: 0, background: 'transparent', cursor: 'pointer', fontSize: 13, minHeight: 44 }}
                 onMouseDown={e => e.preventDefault()}
+                onTouchStart={e => e.preventDefault()}
                 onClick={() => pick(v.name)}>
                 <strong>{v.name}</strong>
                 <span style={{ color: '#64748b', marginLeft: 6, fontSize: 11 }}>
@@ -130,8 +122,9 @@ export function VendorSelect({ value, onChange, vendors = [], onVendorsChange })
               </button>
               <button type="button"
                 title="Edit vendor / products"
-                style={{ border: 0, background: 'transparent', color: '#2563eb', fontSize: 11, fontWeight: 600, padding: '0 10px', cursor: 'pointer' }}
+                style={{ border: 0, background: 'transparent', color: '#2563eb', fontSize: 11, fontWeight: 600, padding: '0 10px', cursor: 'pointer', minHeight: 44 }}
                 onMouseDown={e => e.preventDefault()}
+                onTouchStart={e => e.preventDefault()}
                 onClick={e => openEdit(v, e)}>
                 Edit
               </button>
@@ -139,8 +132,9 @@ export function VendorSelect({ value, onChange, vendors = [], onVendorsChange })
           ))}
           {showAdd && (
             <button type="button"
-              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', border: 0, borderTop: '1px solid #f1f5f9', background: hi === filtered.length ? '#dbeafe' : '#f8fafc', cursor: 'pointer', fontSize: 12, color: '#1d4ed8', fontWeight: 600 }}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', border: 0, borderTop: '1px solid #f1f5f9', background: hi === filtered.length ? '#dbeafe' : '#f8fafc', cursor: 'pointer', fontSize: 12, color: '#1d4ed8', fontWeight: 600, minHeight: 44 }}
               onMouseDown={e => e.preventDefault()}
+              onTouchStart={e => e.preventDefault()}
               onMouseEnter={() => setHi(filtered.length)}
               onClick={addNew}>
               + Add vendor "{(q || value || '').trim()}"

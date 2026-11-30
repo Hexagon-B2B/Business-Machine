@@ -113,7 +113,8 @@ export function groupRollup(base, items) {
   // When margin is set (including 0) or cost basis exists, always recompute — do not stick to stale customer_price
   let unitCustomer
   if (markupPct != null) {
-    unitCustomer = packageUnit * (1 + markupPct / 100)
+    // Same basis as reverse calc from customer rate (packageUnitAfterMin) so rate ↔ % does not drift
+    unitCustomer = packageUnitAfterMin * (1 + markupPct / 100)
   } else if (minMarginPct != null) {
     unitCustomer = packageUnit
   } else if (baseUnitTP > 0 || unitUpSell > 0) {

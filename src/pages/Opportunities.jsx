@@ -80,10 +80,10 @@ function numOrBlank(v) {
 /**
  * One row per dispatched line (invoice mapped from that dispatch),
  * or full latest quote lines when no dispatches exist.
- * Columns: PO No | Invoice No | Invoice date | Item Description | Transfer price per unit | Customer price | Qty
+ * Columns: PO No | Invoice No | Invoice date | Item Description | Transfer price per unit | Customer price | Qty | Vendor Name
  */
 function buildWonInvoicesTsv(opps) {
-  const header = ['PO No', 'Invoice No', 'Invoice date', 'Item Description', 'Transfer price per unit', 'Customer price', 'Qty']
+  const header = ['PO No', 'Invoice No', 'Invoice date', 'Item Description', 'Transfer price per unit', 'Customer price', 'Qty', 'Vendor Name']
   const lines = [header.join('\t')]
 
   for (const o of opps || []) {
@@ -99,7 +99,7 @@ function buildWonInvoicesTsv(opps) {
         const invDate = d.invoice_date ? String(d.invoice_date).slice(0, 10) : (meta.invoice_date ? String(meta.invoice_date).slice(0, 10) : '')
         const dLines = Array.isArray(d.lines) ? d.lines : []
         if (!dLines.length) {
-          lines.push([po, invNo, invDate, (d.label || 'Dispatch') + ' (no lines)', '', '', ''].join('\t'))
+          lines.push([po, invNo, invDate, (d.label || 'Dispatch') + ' (no lines)', '', '', '', ''].join('\t'))
           any = true
           continue
         }
@@ -117,6 +117,7 @@ function buildWonInvoicesTsv(opps) {
             numOrBlank(tp),
             numOrBlank(cp),
             Number.isNaN(Number(qty)) ? 1 : Number(qty),
+            it ? String(it.vendor || '').trim() : '',
           ].join('\t'))
           any = true
         }
@@ -133,7 +134,7 @@ function buildWonInvoicesTsv(opps) {
       return t === 'product' || t === 'upgrade' || t === 'charge'
     })
     if (!items.length) {
-      lines.push([po, invNo, invDate, (o.name || 'Won opportunity') + ' (no quote lines)', '', '', ''].join('\t'))
+      lines.push([po, invNo, invDate, (o.name || 'Won opportunity') + ' (no quote lines)', '', '', '', ''].join('\t'))
       continue
     }
     for (const it of items) {
@@ -148,6 +149,7 @@ function buildWonInvoicesTsv(opps) {
         numOrBlank(tp),
         numOrBlank(cp),
         Number.isNaN(qty) ? 1 : qty,
+        String(it.vendor || '').trim(),
       ].join('\t'))
     }
   }
@@ -330,7 +332,7 @@ export default function Opportunities({ go }) {
               className="btn"
               disabled={copyBusy}
               onClick={copyWonForExcel}
-              title="Select rows in List, then copy PO No, Invoice No/date, items, transfer, customer price, qty (one row per dispatch line)"
+              title="Select rows in List, then copy PO No, Invoice No/date, items, transfer, customer price, qty, vendor (one row per dispatch line)"
             >
               {copyBusy ? 'Copying…' : `Copy selected won (${selectedIds.size})`}
             </button>

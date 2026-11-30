@@ -10,11 +10,6 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
   const [flash, setFlash] = useState('')
   const [showQuote, setShowQuote] = useState(true)
   const [loadedContacts, setLoadedContacts] = useState([])
-  const [dispatchForm, setDispatchForm] = useState({
-    label: '', location: '', invoice_no: '', invoice_date: '', dispatched_date: '',
-    transport_cost: '', other_cost: '', notes: '', lines: {},
-  })
-  const [dispatchBusy, setDispatchBusy] = useState(false)
 
   useEffect(() => {
     if (!opportunity) { setRow(null); return }
@@ -198,7 +193,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
               _contacts: contactOptions,
               primary_contact_name: (contactOptions.find(c => String(c.id) === String(row.primary_contact_id)) || {}).full_name || '',
             }}
-            onSaved={() => onSaved && onSaved({ keepOpen: true })}
+            onTotalChange={() => onSaved && onSaved({ keepOpen: true })}
           />
         </div>
       )}

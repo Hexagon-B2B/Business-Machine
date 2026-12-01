@@ -99,9 +99,9 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
 
   function startHeaderAction() {
     const latest = quotes[0]
-    if (latest && (latest.status || 'draft') === 'draft') startContinueDraft(latest)
-    else if (latest) startRevise(latest)
-    else startCreate()
+    if (!latest) startCreate()
+    else if ((latest.status || 'draft') === 'draft') startContinueDraft(latest)
+    else startRevise(latest)
   }
 
   function openCopyModal(q) {
@@ -251,7 +251,8 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
     })
   }
 
-  async function handleSave() {
+  async function handleSave(opts = {}) {
+    if (opts && typeof opts === 'object' && typeof opts.preventDefault === 'function') opts = {}
     try {
       const filled = form.items.filter(it => (it.product_name || '').trim() || (it.line_type === 'charge' && (Number(it.customer_price) || 0) > 0))
       if (!filled.length) { setError('Add at least one product or charge with a name / amount.'); return }
@@ -272,7 +273,7 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
       const { quote, error: err } = await saveQuotation({
         opportunityId: opportunity.id,
         companyId: opportunity.company_id,
-        status: form.status || 'draft',
+        status: 'draft',
         validity_date: form.validity_date,
         delivery_tat: form.delivery_tat,
         payment_terms: form.payment_terms,
@@ -288,7 +289,7 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
       })
       setSaving(false)
       if (err) { setError(err.message || 'Save failed'); return }
-      setOk('Saved ' + customerQuoteNo(quote))
+      setOk('Saved ' + customerQuoteNo(quote) + (opts.asDraft !== false ? ' (draft)' : ''))
       setMode(null); setBaseQuote(null); setExpandedId(quote?.id || null)
       await load()
       if (quote?.total_value != null && onTotalChange) onTotalChange(quote.total_value)
@@ -310,11 +311,9 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
         <div style={{ fontWeight: 700, fontSize: 14 }}>Quotations</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn primary" onClick={startHeaderAction}>
-            {quotes.length ? ((quotes[0].status || 'draft') === 'draft' ? 'Continue draft' : 'Revise latest quote') : '+ Create quote'}
+            {!quotes.length ? '+ Create quote'
+              : ((quotes[0].status || 'draft') === 'draft' ? 'Continue draft' : 'Revise quote')}
           </button>
-          {quotes.length > 0 && (
-            <button type="button" className="btn" onClick={startCreate}>+ New quote number</button>
-          )}
         </div>
       </div>
 
@@ -353,7 +352,7 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
                   {q.status === 'draft' && (
                     <button type="button" className="btn primary" style={{ fontSize: 12 }} onClick={() => startContinueDraft(q)}>Continue draft</button>
                   )}
-                  {q.status !== 'superseded' && (
+                  {q.status !== 'superseded' && q.status !== 'draft' && (
                     <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => startRevise(q)}>Revise</button>
                   )}
                   {q.status === 'draft' && (
@@ -366,7 +365,7 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
             )
           })}
           {!quotes.length && !mode && (
-            <div className="empty" style={{ padding: 20 }}>No quotations yet. Create the first quote for this deal — it saves as <strong>draft</strong> so you can add pricing later via Continue draft.</div>
+            <div className="empty" style={{ padding: 20 }}>No quotations yet. Create one quote for this deal (one number, revisions only). Saves as draft until you Mark sent.</div>
           )}
         </div>
       )}

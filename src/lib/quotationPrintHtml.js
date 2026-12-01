@@ -105,11 +105,11 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '<div><span class="k">Bank Address</span><span class="v">No. 6, Ganga Temple Road, Jayalakshmipuram, Mysuru – 570012</span></div>' +
     '</div><div class="pay-note">Remittance Advice: Please email payment/remittance details to <strong>info@hexagonb2b.com</strong>, quoting the relevant invoice number.</div></div>'
   const partnersHtml = partners
-    ? '<div class="partners"><div class="partners-label">Trusted Technology Partners — enquire with us for these brands</div>' +
+    ? '<div class="partners"><div class="partners-label">Trusted Technology Partners — Enquire with us for these Services</div>' +
       '<img src="' + partners + '" alt="Trusted Technology Partners"/></div>'
     : ''
   const css =
-    'body{font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;margin:0;padding:22px 28px 48px;font-size:12.5px;line-height:1.45;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#fff}' +
+    'body{font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;margin:0;padding:20px 32px 56px;font-size:12.5px;line-height:1.45;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#fff}' +
     '.doc{max-width:740px;margin:0 auto}' +
     '.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px;border-bottom:2px solid #0f172a;padding-bottom:12px}' +
     '.logo-wrap{flex:0 0 auto;max-width:400px;max-height:118px}' +
@@ -129,6 +129,7 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '.term.term-loc .tv{font-size:13px;font-weight:800;color:#0c4a6e}' +
     'table.items{width:100%;border-collapse:separate;border-spacing:0;margin-top:2px;table-layout:fixed}' +
     'table.items th{background:#e2e8f0;text-align:left;padding:9px 8px;font-size:10px;font-weight:700;border-bottom:2px solid #94a3b8;color:#1e293b}' +
+    'table.items th.col-qty,table.items th.col-rate,table.items th.col-amt{text-align:right}' +
     'table.items td{padding:10px 8px;vertical-align:top;font-size:12.5px}' +
     'tr.item-row{page-break-inside:avoid;break-inside:avoid}' +
     'tr.item-a{background:#ffffff}' +
@@ -138,7 +139,7 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     'tr.item-b td{border-bottom:1px solid #cbd5e1}' +
     'tr.item-b td.col-sl{border-left:3px solid #64748b;color:#334155;font-weight:700}' +
     '.col-sl{width:40px;text-align:center}' +
-    '.col-desc{width:auto}' +
+    '.col-desc{width:auto;text-align:left}' +
     '.col-qty{width:48px;text-align:right;white-space:nowrap}' +
     '.col-rate{width:100px;text-align:right;white-space:nowrap}' +
     '.col-amt{width:110px;text-align:right;white-space:nowrap;font-weight:600}' +
@@ -147,24 +148,25 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '.pinc{font-size:10.5px;color:#64748b;margin-top:3px}' +
     '.sec td{background:#f1f5f9;font-weight:700;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#475569}' +
     '.opt{font-size:10px;color:#64748b;font-weight:600}' +
-    '.totals{margin-top:12px;margin-left:auto;width:280px}' +
+    '.totals{margin-top:12px;margin-left:auto;width:280px;page-break-inside:avoid;break-inside:avoid}' +
     '.totals div{display:flex;justify-content:space-between;padding:3px 0;font-size:12px}' +
     '.totals .grand{font-weight:800;font-size:14px;border-top:2px solid #0f172a;margin-top:6px;padding-top:8px}' +
-    '.foot{display:flex;justify-content:space-between;margin-top:20px;gap:20px}' +
+    '.foot{display:flex;justify-content:space-between;margin-top:20px;gap:20px;page-break-inside:avoid;break-inside:avoid}' +
     '.sig{text-align:right}' +
     '.muted{color:#64748b;font-size:10.5px;margin-top:6px}' +
     '.tc-block{margin-top:28px;padding-top:8px;page-break-inside:avoid;break-inside:avoid}' +
     '.tc-block h3,.pay-block h3{margin:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #0f172a;padding-bottom:4px;font-weight:800;page-break-after:avoid}' +
     '.tc-list{margin:0;padding-left:16px;font-size:9.5px;color:#334155}' +
     '.tc-list li{margin-bottom:3px}' +
+    '.keep-block{page-break-inside:avoid;break-inside:avoid}' +
     '.pay-block{margin-top:18px;border:1px solid #cbd5e1;border-radius:8px;padding:14px 16px;background:#f8fafc;page-break-inside:avoid;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:11px}' +
     '.pay-grid .k{color:#64748b;display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-bottom:1px}' +
     '.pay-grid .v{font-weight:600}' +
     '.pay-note{margin-top:10px;font-size:10.5px;color:#475569;line-height:1.4}' +
-    '.partners{margin-top:14px;text-align:center}' +
-    '.partners-label{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin-bottom:6px}' +
-    '.partners img{max-width:100%;height:auto;max-height:72px;object-fit:contain}'
+    '.partners{margin-top:16px;text-align:center;page-break-inside:avoid;break-inside:avoid}' +
+    '.partners-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475569;margin-bottom:8px}' +
+    '.partners img{max-width:100%;width:100%;height:auto;max-height:120px;object-fit:contain;object-position:center}'
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8"/><title>' + esc(qno) + '</title><style>' + css + '</style></head><body><div class="doc">' +
     '<div class="top"><div class="logo-wrap">' + (logo ? '<img class="logo" src="' + logo + '" alt="Hexagon"/>' : '<div style="font-weight:800;font-size:18px">HEXAGON B2B</div>') + '</div>' +
@@ -188,7 +190,7 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '<div class="foot"><div><div>For ' + esc(companyName) + '</div><div class="muted" style="margin-top:28px">Authorised signatory</div></div>' +
     '<div class="sig"><div>For ' + esc(signatory.company) + '</div><div style="font-weight:700;margin-top:6px">' + esc(signatory.name) + '</div>' +
     '<div>' + esc(signatory.title) + '</div><div>M: ' + esc(signatory.phone) + '</div><div>' + esc(signatory.email) + '</div></div></div>' +
-    tcHtml + payHtml + partnersHtml +
+    tcHtml + '<div class="keep-block">' + payHtml + partnersHtml + '</div>' +
     '<div class="muted" style="margin-top:10px;text-align:center">This is a computer-generated quotation from Hexagon B2B Solutions.</div>' +
     '</div></body></html>'
 }

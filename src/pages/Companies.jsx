@@ -60,24 +60,35 @@ export default function Companies({ go, access }) {
       return map[id]
     }
     if (!all) {
-      if (!companyIds?.length) return map
+      if (!companyIds?.length) return {}
+      for (const id of companyIds) ensure(id)
     }
-    const taskQ = supabase.from('tasks').select('company_id').eq('state', 'active')
-    const callQ = supabase.from('meetings_calls').select('company_id').eq('state', 'active')
-    const oppQ = supabase.from('opportunities').select('company_id, deal_size, stage').eq('state', 'active')
-    if (!all) {
-      taskQ.in('company_id', companyIds)
-      callQ.in('company_id', companyIds)
-      oppQ.in('company_id', companyIds)
+    let tasksQ = supabase.from('tasks').select('company_id').neq('state', 'deleted').in('status', ['open', 'in_progress']).limit(10000)
+    let callsQ = supabase.from('meetings_calls').select('company_id').neq('state', 'deleted').limit(10000)
+    let oppsQ = supabase.from('opportunities').select('company_id, stage, deal_size').neq('state', 'deleted').limit(10000)
+    if (!all && companyIds?.length) {
+      tasksQ = tasksQ.in('company_id', companyIds)
+      callsQ = callsQ.in('company_id', companyIds)
+      oppsQ = oppsQ.in('company_id', companyIds)
     }
-    const [tasks, calls, opps] = await Promise.all([taskQ, callQ, oppQ])
-    for (const r of tasks.data || []) { const b = ensure(r.company_id); if (b) b.tasks += 1 }
-    for (const r of calls.data || []) { const b = ensure(r.company_id); if (b) b.calls += 1 }
-    for (const r of opps.data || []) {
-      const b = ensure(r.company_id)
-      if (!b) continue
-      b.opps += 1
-      if (!['won', 'lost'].includes(r.stage)) b.pipeline += Number(r.deal_size) || 0
+    const [tasksRes, callsRes, oppsRes] = await Promise.all([
+      tasksQ.then(r => r).catch(err => ({ data: null, error: err })),
+      callsQ.then(r => r).catch(err => ({ data: null, error: err })),
+      oppsQ.then(r => r).catch(err => ({ data: null, error: err })),
+    ])
+    for (const t of tasksRes.data || []) {
+      const row = all ? ensure(t.company_id) : map[t.company_id]
+      if (row) row.tasks += 1
+    }
+    for (const row of callsRes.data || []) {
+      const m = all ? ensure(row.company_id) : map[row.company_id]
+      if (m) m.calls += 1
+    }
+    for (const o of oppsRes.data || []) {
+      const row = all ? ensure(o.company_id) : map[o.company_id]
+      if (!row) continue
+      row.opps += 1
+      if (!['won', 'lost'].includes(o.stage)) row.pipeline += Number(o.deal_size) || 0
     }
     return map
   }

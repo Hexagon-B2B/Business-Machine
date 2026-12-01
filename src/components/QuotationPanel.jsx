@@ -80,7 +80,7 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
       validity_date: q.validity_date || '', delivery_tat: q.delivery_tat || '',
       payment_terms: q.payment_terms || '', transport_terms: q.transport_terms || '',
       delivery_location: q.delivery_location || '', special_terms: q.special_terms || '',
-      revision_reason: 'Revised pricing / scope', no_regret_price: !!q.no_regret_price,
+      revision_reason: '', no_regret_price: !!q.no_regret_price,
       notes: q.notes || '', status: 'draft', items: cloneItemsForRevise(q.quotation_items),
     })
   }

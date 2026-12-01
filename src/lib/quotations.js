@@ -7,7 +7,7 @@ export {
 } from './quotationMath'
 
 export {
-  loadQuotesForOpp, saveQuotation, updateQuoteStatus, formatQuoteForExcel,
+  loadQuotesForOpp, saveQuotation, updateQuoteStatus, discardDraftQuote, formatQuoteForExcel,
   loadCompanyQuotedItems, migrateAllQuoteNumbers,
 } from './quotationStore'
 

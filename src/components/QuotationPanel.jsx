@@ -111,6 +111,7 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
   }
 
   async function exportPdf(q) {
+    if ((q.status || '') !== 'sent') { setError('Mark the quote as sent before exporting the PDF.'); return }
     const co = opportunity?.companies || opportunity?.company || {}
     const legal = co.legal_name || opportunity?.legal_name || co.name || opportunity?.company_name || opportunity?.companies?.name || 'Customer'
     const city = co.city || opportunity?.city || ''
@@ -366,7 +367,11 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
-                  <button type="button" className="btn primary" style={{ fontSize: 12 }} onClick={() => exportPdf(q)}>Export PDF</button>
+                  {q.status === 'sent' ? (
+                    <button type="button" className="btn primary" style={{ fontSize: 12 }} onClick={() => exportPdf(q)}>Export PDF</button>
+                  ) : (
+                    <button type="button" className="btn" style={{ fontSize: 12 }} disabled title="Mark sent first">Export PDF</button>
+                  )}
                   <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => openCopyModal(q)}>Copy for Excel</button>
                   {q.status === 'draft' && (
                     <button type="button" className="btn primary" style={{ fontSize: 12 }} onClick={() => startContinueDraft(q)}>Continue draft</button>

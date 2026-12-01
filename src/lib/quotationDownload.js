@@ -1,15 +1,22 @@
 import { formatQuotePrintHtml } from './quotationPrintHtml'
 import { customerQuoteNo } from './quotationMath'
+import { getQuoteLogoUrl } from './brandLogo'
 
+/**
+ * Professional PDF for email.
+ * Scale 2.0 + JPEG 0.92 keeps text sharp; margins reduce edge cut on multi-page.
+ */
 export async function downloadQuotePdf(quote, opts = {}) {
+  const merged = { ...opts, logoDataUrl: opts.logoDataUrl && String(opts.logoDataUrl).startsWith('data:') ? opts.logoDataUrl : (getQuoteLogoUrl() || opts.logoDataUrl) }
+  const html = formatQuotePrintHtml(quote, merged)
+  if (!html) return { error: { message: 'Nothing to export' } }
+  const qno = customerQuoteNo(quote) || 'quotation'
+  const safeName = String(qno).replace(/[^\w.\-]+/g, '_') + '.pdf'
   try {
-    const html = formatQuotePrintHtml(quote, opts)
-    if (!html) return { error: { message: 'Nothing to export' } }
-    const safeName = String(customerQuoteNo(quote) || 'quotation').replace(/[^a-zA-Z0-9._-]+/g, '_') + '.pdf'
-
     const host = document.createElement('div')
     host.id = 'hexagon-quote-pdf-host'
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;opacity:0;pointer-events:none;'
+    host.setAttribute('aria-hidden', 'true')
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none;opacity:0;'
     document.body.appendChild(host)
     const iframe = document.createElement('iframe')
     iframe.style.cssText = 'width:794px;height:1123px;border:0;'

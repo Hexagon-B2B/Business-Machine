@@ -109,7 +109,7 @@ export function formatQuotePrintHtml(quote, opts = {}) {
       '<img src="' + partners + '" alt="Trusted Technology Partners"/></div>'
     : ''
   const css =
-    'body{font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;margin:0;padding:20px 32px 56px;font-size:12.5px;line-height:1.45;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#fff}' +
+    'body{font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;margin:0;padding:18px 28px 28px;font-size:12.5px;line-height:1.45;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#fff}' +
     '.doc{max-width:740px;margin:0 auto}' +
     '.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px;border-bottom:2px solid #0f172a;padding-bottom:12px}' +
     '.logo-wrap{flex:0 0 auto;max-width:400px;max-height:118px}' +
@@ -156,8 +156,8 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '.muted{color:#64748b;font-size:10.5px;margin-top:6px}' +
     '.tc-block{margin-top:28px;padding-top:8px;page-break-inside:avoid;break-inside:avoid}' +
     '.tc-block h3,.pay-block h3{margin:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #0f172a;padding-bottom:4px;font-weight:800;page-break-after:avoid}' +
-    '.tc-list{margin:0;padding-left:16px;font-size:9.5px;color:#334155}' +
-    '.tc-list li{margin-bottom:3px}' +
+    '.tc-list{margin:0;padding-left:16px;font-size:9px;color:#334155;line-height:1.35}' +
+    '.tc-list li{margin-bottom:2.5px}' +
     '.keep-block{page-break-inside:avoid;break-inside:avoid}' +
     '.pay-block{margin-top:18px;border:1px solid #cbd5e1;border-radius:8px;padding:14px 16px;background:#f8fafc;page-break-inside:avoid;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:11px}' +
@@ -166,7 +166,7 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '.pay-note{margin-top:10px;font-size:10.5px;color:#475569;line-height:1.4}' +
     '.partners{margin-top:18px;text-align:center;page-break-inside:avoid;break-inside:avoid}' +
     '.partners-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475569;margin-bottom:10px}' +
-    '.partners img{display:block;margin:0 auto;max-width:680px;width:auto;height:auto;max-height:100px;object-fit:contain;object-position:center;image-rendering:auto}'
+    '.partners img{display:block;margin:8px auto 0;max-width:620px;width:auto;height:auto;max-height:88px;object-fit:contain;object-position:center}'
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8"/><title>' + esc(qno) + '</title><style>' + css + '</style></head><body><div class="doc">' +
     '<div class="top"><div class="logo-wrap">' + (logo ? '<img class="logo" src="' + logo + '" alt="Hexagon"/>' : '<div style="font-weight:800;font-size:18px">HEXAGON B2B</div>') + '</div>' +
@@ -191,6 +191,6 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '<div class="sig"><div>For ' + esc(signatory.company) + '</div><div style="font-weight:700;margin-top:6px">' + esc(signatory.name) + '</div>' +
     '<div>' + esc(signatory.title) + '</div><div>M: ' + esc(signatory.phone) + '</div><div>' + esc(signatory.email) + '</div></div></div>' +
     tcHtml + '<div class="keep-block">' + payHtml + partnersHtml + '</div>' +
-    '<div class="muted" style="margin-top:10px;text-align:center">This is a computer-generated quotation from Hexagon B2B Solutions.</div>' +
+    '<div class="doc-footer-note muted" style="margin-top:12px;text-align:center">This is a computer-generated quotation from Hexagon B2B Solutions.</div>' +
     '</div></body></html>'
 }

@@ -20,7 +20,6 @@ export default function CompanyDetailModals(p) {
 
   return (
     <>
-      {/* contact: Full name + Salutation required for Kind Attention */}
       {showContact && (
         <Modal title={editingContactId ? 'Edit contact' : 'Add contact'} onClose={() => setShowContact(false)} width={560}>
           <form onSubmit={saveContact}>
@@ -193,7 +192,7 @@ export default function CompanyDetailModals(p) {
       )}
 
       {showEdit && (
-        <Modal title="Edit company" onClose={() => setShowEdit(false)} width={640}>
+        <Modal title="Edit company" onClose={() => setShowEdit(false)} width={720}>
           <form onSubmit={saveCompany}>
             <Field label="Name *"><input className="input" required value={eForm.name || ''} onChange={e => setEForm({ ...eForm, name: e.target.value })} /></Field>
             <Field label="Legal name"><input className="input" value={eForm.legal_name || ''} onChange={e => setEForm({ ...eForm, legal_name: e.target.value })} /></Field>
@@ -221,14 +220,17 @@ export default function CompanyDetailModals(p) {
             <div style={{ marginTop: 12, padding: 12, border: '1px solid #e2e8f0', borderRadius: 8 }}>
               <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Additional locations</div>
               {(eForm.locations || []).map((loc, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 8, marginBottom: 8 }}>
-                  <input className="input" placeholder="Label" value={loc.label || ''} onChange={e => { const locations = [...(eForm.locations || [])]; locations[i] = { ...locations[i], label: e.target.value }; setEForm({ ...eForm, locations }) }} />
-                  <input className="input" placeholder="City" value={loc.city || ''} onChange={e => { const locations = [...(eForm.locations || [])]; locations[i] = { ...locations[i], city: e.target.value }; setEForm({ ...eForm, locations }) }} />
-                  <input className="input" placeholder="Pincode" value={loc.pincode || ''} onChange={e => { const locations = [...(eForm.locations || [])]; locations[i] = { ...locations[i], pincode: e.target.value }; setEForm({ ...eForm, locations }) }} />
-                  <button type="button" className="btn" onClick={() => setEForm({ ...eForm, locations: (eForm.locations || []).filter((_, j) => j !== i) })}>×</button>
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6, marginBottom: 10, paddingBottom: 8, borderBottom: '1px solid #f1f5f9' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 8 }}>
+                    <input className="input" placeholder="Label" value={loc.label || ''} onChange={e => { const locations = [...(eForm.locations || [])]; locations[i] = { ...locations[i], label: e.target.value }; setEForm({ ...eForm, locations }) }} />
+                    <input className="input" placeholder="City" value={loc.city || ''} onChange={e => { const locations = [...(eForm.locations || [])]; locations[i] = { ...locations[i], city: e.target.value }; setEForm({ ...eForm, locations }) }} />
+                    <input className="input" placeholder="Pincode" value={loc.pincode || ''} onChange={e => { const locations = [...(eForm.locations || [])]; locations[i] = { ...locations[i], pincode: e.target.value }; setEForm({ ...eForm, locations }) }} />
+                    <button type="button" className="btn" onClick={() => setEForm({ ...eForm, locations: (eForm.locations || []).filter((_, j) => j !== i) })}>×</button>
+                  </div>
+                  <textarea className="input" rows={2} placeholder="Address" value={loc.address || ''} onChange={e => { const locations = [...(eForm.locations || [])]; locations[i] = { ...locations[i], address: e.target.value }; setEForm({ ...eForm, locations }) }} />
                 </div>
               ))}
-              <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setEForm({ ...eForm, locations: [...(eForm.locations || []), { label: '', city: '', pincode: '', address: '' }] })}>+ Location</button>
+              <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setEForm({ ...eForm, locations: [...(eForm.locations || []), { label: '', address: '', city: '', pincode: '' }] })}>+ Location</button>
             </div>
             <Actions saving={saving} onCancel={() => setShowEdit(false)} label="Save company" />
           </form>
@@ -253,19 +255,18 @@ export default function CompanyDetailModals(p) {
         <Modal title="Transfer Account Owner" onClose={() => setShowTransfer(false)} width={480}>
           <form onSubmit={confirmTransfer}>
             <p style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>
-              Current owner: <strong>{ownerProfile?.full_name || ownerProfile?.email || 'Unassigned'}</strong>.
-              Only Admin can transfer. Purpose is required and stored in the transfer log.
+              Current owner: <strong>{ownerProfile?.full_name || ownerProfile?.email || '—'}</strong>
             </p>
             <Field label="New Account Owner *">
               <select className="input" required value={transferTo} onChange={e => setTransferTo(e.target.value)}>
-                <option value="">Select person…</option>
-                {teamProfiles.map(p => (
-                  <option key={p.id} value={p.id}>{p.full_name || p.email} ({p.role})</option>
+                <option value="">Select…</option>
+                {(teamProfiles || []).filter(p => p.id !== company?.owner_id).map(p => (
+                  <option key={p.id} value={p.id}>{p.full_name || p.email}</option>
                 ))}
               </select>
             </Field>
             <Field label="Purpose of transfer *">
-              <textarea className="input" rows={3} required value={transferReason} onChange={e => setTransferReason(e.target.value)} placeholder="Why is ownership moving?" />
+              <textarea className="input" rows={2} required value={transferReason} onChange={e => setTransferReason(e.target.value)} />
             </Field>
             <Actions saving={transferBusy} onCancel={() => setShowTransfer(false)} label="Confirm transfer" />
           </form>

@@ -3,10 +3,9 @@ import { customerQuoteNo } from './quotationMath'
 import { getQuoteLogoUrl } from './brandLogo'
 
 /**
- * A4 PDF export.
- * Payment + partners are forced onto a clean page start so they never
- * appear twice (partial on one page, full on the next).
- * Partners image is not stretched (contain, auto width).
+ * Professional A4 quotation PDF.
+ * Pass 1: main body (header → T&C). Pass 2: payment + partners on a clean last page.
+ * Avoids blank middle pages and cut/duplicated payment blocks.
  */
 export async function downloadQuotePdf(quote, opts = {}) {
   const merged = {
@@ -30,7 +29,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
     document.body.appendChild(host)
 
     const iframe = document.createElement('iframe')
-    iframe.style.cssText = 'width:794px;height:1123px;border:0;'
+    iframe.style.cssText = 'width:794px;min-height:1123px;border:0;background:#fff;'
     host.appendChild(iframe)
     const doc = iframe.contentDocument || iframe.contentWindow.document
     doc.open()
@@ -40,13 +39,13 @@ export async function downloadQuotePdf(quote, opts = {}) {
     await new Promise((resolve) => {
       const imgs = Array.from(doc.images || [])
       if (!imgs.length) {
-        setTimeout(resolve, 220)
+        setTimeout(resolve, 250)
         return
       }
       let left = imgs.length
       const done = () => {
         left -= 1
-        if (left <= 0) setTimeout(resolve, 180)
+        if (left <= 0) setTimeout(resolve, 200)
       }
       imgs.forEach((img) => {
         if (img.complete) done()
@@ -55,39 +54,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
           img.onerror = done
         }
       })
-      setTimeout(resolve, 3200)
-    })
-
-    // Content width 794px → A4 height in CSS px (full page, before PDF margins)
-    const PAGE_H = Math.round(794 * (297 / 210)) // ≈ 1123
-
-    function forceBlockToPageStart(el) {
-      if (!el) return
-      const top = el.getBoundingClientRect().top - doc.body.getBoundingClientRect().top + doc.body.scrollTop
-      const posOnPage = ((top % PAGE_H) + PAGE_H) % PAGE_H
-      // Already near top of a page — leave it
-      if (posOnPage < 16) return
-      const pad = PAGE_H - posOnPage
-      const spacer = doc.createElement('div')
-      spacer.setAttribute('data-pdf-spacer', '1')
-      spacer.style.cssText = 'height:' + pad + 'px;width:100%;margin:0;padding:0;border:0;overflow:hidden;'
-      el.parentNode.insertBefore(spacer, el)
-    }
-
-    // Payment + partners must never straddle — always start on a fresh page
-    const keep = doc.querySelector('.keep-block') || doc.querySelector('.pay-block')
-    forceBlockToPageStart(keep)
-
-    // Keep totals and signature whole when near the bottom
-    ;['.totals', '.foot'].forEach((sel) => {
-      const el = doc.querySelector(sel)
-      if (!el) return
-      const top = el.getBoundingClientRect().top - doc.body.getBoundingClientRect().top + doc.body.scrollTop
-      const posOnPage = ((top % PAGE_H) + PAGE_H) % PAGE_H
-      const spaceLeft = PAGE_H - posOnPage
-      if (el.offsetHeight + 20 > spaceLeft && posOnPage > 20) {
-        forceBlockToPageStart(el)
-      }
+      setTimeout(resolve, 3500)
     })
 
     if (!window.__hexagonPdfLibs) {
@@ -103,7 +70,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
     const { html2canvas, jsPDF } = window.__hexagonPdfLibs
     if (!html2canvas || !jsPDF) throw new Error('PDF libraries failed to load')
 
-    const canvas = await html2canvas(doc.body, {
+    const captureOpts = {
       scale: 2,
       useCORS: true,
       allowTaint: true,
@@ -111,34 +78,66 @@ export async function downloadQuotePdf(quote, opts = {}) {
       logging: false,
       windowWidth: 794,
       imageTimeout: 5000,
-      onclone: (clonedDoc) => {
-        try {
-          const b = clonedDoc.body
-          if (b) {
-            b.style.webkitFontSmoothing = 'antialiased'
-            b.style.textRendering = 'geometricPrecision'
-          }
-        } catch (_) {}
-      },
-    })
+    }
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.92)
+    const keep = doc.querySelector('.keep-block')
+    const footerNote = doc.querySelector('.doc-footer-note')
+
+    // --- Pass 1: main quote (hide payment/partners) ---
+    if (keep) keep.style.display = 'none'
+    if (footerNote) footerNote.style.display = 'none'
+    const canvasMain = await html2canvas(doc.body, captureOpts)
+
+    // --- Pass 2: payment + partners only (clean last page) ---
+    let canvasPay = null
+    if (keep) {
+      const docEl = doc.querySelector('.doc')
+      const children = docEl ? Array.from(docEl.children) : []
+      children.forEach((el) => {
+        if (el !== keep) el.style.display = 'none'
+      })
+      keep.style.display = ''
+      keep.style.marginTop = '8px'
+      if (footerNote) {
+        footerNote.style.display = ''
+      }
+      canvasPay = await html2canvas(doc.body, captureOpts)
+    }
+
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
     const pageW = pdf.internal.pageSize.getWidth()
     const pageH = pdf.internal.pageSize.getHeight()
-    const margin = 8
-    const imgW = pageW - margin * 2
-    const imgH = (canvas.height * imgW) / canvas.width
-    let heightLeft = imgH
-    let position = margin
-    pdf.addImage(imgData, 'JPEG', margin, position, imgW, imgH, undefined, 'FAST')
-    heightLeft -= pageH - margin * 2
-    while (heightLeft > 1) {
-      position = margin - (imgH - heightLeft)
-      pdf.addPage()
+    const margin = 10
+
+    function addCanvasPages(canvas, { startNewPage } = { startNewPage: false }) {
+      if (!canvas || canvas.width < 2) return
+      const imgData = canvas.toDataURL('image/jpeg', 0.93)
+      const imgW = pageW - margin * 2
+      const imgH = (canvas.height * imgW) / canvas.width
+      const usableH = pageH - margin * 2
+
+      if (startNewPage) pdf.addPage()
+
+      if (imgH <= usableH + 0.5) {
+        pdf.addImage(imgData, 'JPEG', margin, margin, imgW, imgH, undefined, 'FAST')
+        return
+      }
+
+      let heightLeft = imgH
+      let position = margin
       pdf.addImage(imgData, 'JPEG', margin, position, imgW, imgH, undefined, 'FAST')
-      heightLeft -= pageH - margin * 2
+      heightLeft -= usableH
+      while (heightLeft > 1) {
+        position = margin - (imgH - heightLeft)
+        pdf.addPage()
+        pdf.addImage(imgData, 'JPEG', margin, position, imgW, imgH, undefined, 'FAST')
+        heightLeft -= usableH
+      }
     }
+
+    addCanvasPages(canvasMain, { startNewPage: false })
+    if (canvasPay) addCanvasPages(canvasPay, { startNewPage: true })
+
     pdf.save(safeName)
     try { host.remove() } catch (_) {}
     return { error: null }

@@ -118,10 +118,20 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
     let attention = opportunity?.primary_contact_name || ''
     let salutation = ''
     if (opportunity?.primary_contact_id) {
-      const ct = contacts.find(c => String(c.id) === String(opportunity.primary_contact_id))
+      let ct = contacts.find(c => String(c.id) === String(opportunity.primary_contact_id))
       if (ct) {
         attention = attention || ct.full_name || ''
         salutation = ct.salutation || (ct.metadata && ct.metadata.salutation) || ''
+      }
+      if (!salutation) {
+        try {
+          const { supabase } = await import('../supabase')
+          const { data } = await supabase.from('contacts').select('full_name, metadata').eq('id', opportunity.primary_contact_id).maybeSingle()
+          if (data) {
+            attention = attention || data.full_name || ''
+            salutation = (data.metadata && data.metadata.salutation) || ''
+          }
+        } catch (_) {}
       }
     }
     const attentionTo = [String(salutation || '').trim(), String(attention || '').trim()].filter(Boolean).join(' ')

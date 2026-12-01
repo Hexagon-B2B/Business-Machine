@@ -3,9 +3,10 @@ import { customerQuoteNo } from './quotationMath'
 import { getQuoteLogoUrl } from './brandLogo'
 
 /**
- * A4 PDF export. Avoids mid-block cuts (payment / partners) by inserting
- * spacers so keep-blocks start on the next page when they would straddle.
- * Scale 2 + JPEG 0.92 = sharp text without huge files.
+ * A4 PDF export.
+ * Payment + partners are forced onto a clean page start so they never
+ * appear twice (partial on one page, full on the next).
+ * Partners image is not stretched (contain, auto width).
  */
 export async function downloadQuotePdf(quote, opts = {}) {
   const merged = {
@@ -45,7 +46,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
       let left = imgs.length
       const done = () => {
         left -= 1
-        if (left <= 0) setTimeout(resolve, 150)
+        if (left <= 0) setTimeout(resolve, 180)
       }
       imgs.forEach((img) => {
         if (img.complete) done()
@@ -54,38 +55,40 @@ export async function downloadQuotePdf(quote, opts = {}) {
           img.onerror = done
         }
       })
-      setTimeout(resolve, 3000)
+      setTimeout(resolve, 3200)
     })
 
-    // A4 portrait at 794px content width ≈ 1123px tall (210×297 mm)
-    const PAGE_H = 1123
-    const SAFE = 24
+    // Content width 794px → A4 height in CSS px (full page, before PDF margins)
+    const PAGE_H = Math.round(794 * (297 / 210)) // ≈ 1123
 
-    function pushIfWouldSplit(el) {
+    function forceBlockToPageStart(el) {
       if (!el) return
-      const top = el.offsetTop
-      const h = el.offsetHeight
-      const posOnPage = top % PAGE_H
-      const spaceLeft = PAGE_H - posOnPage
-      if (h + SAFE > spaceLeft && posOnPage > SAFE) {
-        const spacer = doc.createElement('div')
-        spacer.setAttribute('data-pdf-spacer', '1')
-        spacer.style.cssText = `height:${Math.max(0, spaceLeft)}px;width:100%;margin:0;padding:0;border:0;`
-        el.parentNode.insertBefore(spacer, el)
-      }
+      const top = el.getBoundingClientRect().top - doc.body.getBoundingClientRect().top + doc.body.scrollTop
+      const posOnPage = ((top % PAGE_H) + PAGE_H) % PAGE_H
+      // Already near top of a page — leave it
+      if (posOnPage < 16) return
+      const pad = PAGE_H - posOnPage
+      const spacer = doc.createElement('div')
+      spacer.setAttribute('data-pdf-spacer', '1')
+      spacer.style.cssText = 'height:' + pad + 'px;width:100%;margin:0;padding:0;border:0;overflow:hidden;'
+      el.parentNode.insertBefore(spacer, el)
     }
 
-    const keep =
-      doc.querySelector('.keep-block') ||
-      doc.querySelector('.pay-block')
-    const totals = doc.querySelector('.totals')
-    const foot = doc.querySelector('.foot')
-    const tc = doc.querySelector('.tc-block')
-    pushIfWouldSplit(totals)
-    pushIfWouldSplit(foot)
-    pushIfWouldSplit(tc)
-    pushIfWouldSplit(keep)
-    Array.from(doc.querySelectorAll('tr.item-row')).forEach(pushIfWouldSplit)
+    // Payment + partners must never straddle — always start on a fresh page
+    const keep = doc.querySelector('.keep-block') || doc.querySelector('.pay-block')
+    forceBlockToPageStart(keep)
+
+    // Keep totals and signature whole when near the bottom
+    ;['.totals', '.foot'].forEach((sel) => {
+      const el = doc.querySelector(sel)
+      if (!el) return
+      const top = el.getBoundingClientRect().top - doc.body.getBoundingClientRect().top + doc.body.scrollTop
+      const posOnPage = ((top % PAGE_H) + PAGE_H) % PAGE_H
+      const spaceLeft = PAGE_H - posOnPage
+      if (el.offsetHeight + 20 > spaceLeft && posOnPage > 20) {
+        forceBlockToPageStart(el)
+      }
+    })
 
     if (!window.__hexagonPdfLibs) {
       const [hcMod, jpMod] = await Promise.all([
@@ -123,7 +126,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
     const pageW = pdf.internal.pageSize.getWidth()
     const pageH = pdf.internal.pageSize.getHeight()
-    const margin = 10
+    const margin = 8
     const imgW = pageW - margin * 2
     const imgH = (canvas.height * imgW) / canvas.width
     let heightLeft = imgH
@@ -137,9 +140,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
       heightLeft -= pageH - margin * 2
     }
     pdf.save(safeName)
-    try {
-      host.remove()
-    } catch (_) {}
+    try { host.remove() } catch (_) {}
     return { error: null }
   } catch (e) {
     try {

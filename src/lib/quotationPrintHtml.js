@@ -164,9 +164,9 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '.pay-grid .k{color:#64748b;display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-bottom:1px}' +
     '.pay-grid .v{font-weight:600}' +
     '.pay-note{margin-top:10px;font-size:10.5px;color:#475569;line-height:1.4}' +
-    '.partners{margin-top:16px;text-align:center;page-break-inside:avoid;break-inside:avoid}' +
-    '.partners-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475569;margin-bottom:8px}' +
-    '.partners img{max-width:100%;width:100%;height:auto;max-height:120px;object-fit:contain;object-position:center}'
+    '.partners{margin-top:18px;text-align:center;page-break-inside:avoid;break-inside:avoid}' +
+    '.partners-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475569;margin-bottom:10px}' +
+    '.partners img{display:block;margin:0 auto;max-width:680px;width:auto;height:auto;max-height:100px;object-fit:contain;object-position:center;image-rendering:auto}'
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8"/><title>' + esc(qno) + '</title><style>' + css + '</style></head><body><div class="doc">' +
     '<div class="top"><div class="logo-wrap">' + (logo ? '<img class="logo" src="' + logo + '" alt="Hexagon"/>' : '<div style="font-weight:800;font-size:18px">HEXAGON B2B</div>') + '</div>' +

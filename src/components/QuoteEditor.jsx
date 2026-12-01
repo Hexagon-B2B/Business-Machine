@@ -91,11 +91,13 @@ export function QuoteEditor({
         <button type="button" className="btn" onClick={() => addCharge('freight')}>+ Charge</button>
       </div>
 
-      {products.map(prod => {
+      {products.map((prod, pi) => {
         const upgrades = items.filter(it => it.line_type === 'upgrade' && String(it.parent_id) === String(prod.id))
         const g = groupRollup(prod, items)
+        const tones = ['#eff6ff', '#f0fdf4', '#fff7ed', '#faf5ff', '#f0fdfa', '#fef2f2']
+        const borders = ['#3b82f6', '#16a34a', '#ea580c', '#9333ea', '#0d9488', '#dc2626']
         return (
-          <div key={prod.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10, marginBottom: 10, background: '#f8fafc' }}>
+          <div key={prod.id} style={{ border: '1px solid ' + borders[pi % borders.length], borderLeft: '5px solid ' + borders[pi % borders.length], borderRadius: 8, padding: 10, marginBottom: 10, background: tones[pi % tones.length] }}>
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 8, marginBottom: 8 }}>
               <div>
                 <MiniLabel>Product name</MiniLabel>
@@ -109,6 +111,10 @@ export function QuoteEditor({
                 <MiniLabel>Vendor</MiniLabel>
                 <VendorSelect value={prod.vendor || ''} onChange={v => setItem(prod.id, 'vendor', v)} />
               </div>
+            </div>
+            <div style={{ marginBottom: 8 }}>
+              <MiniLabel>Description / specification</MiniLabel>
+              <input className="input" value={prod.specification || ''} onChange={e => setItem(prod.id, 'specification', e.target.value)} placeholder="What this product includes" />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 8 }}>
               <div>
@@ -141,8 +147,12 @@ export function QuoteEditor({
             </div>
             {upgrades.map(up => (
               <div key={up.id} style={{ marginTop: 8, marginLeft: 12, padding: 8, background: '#fff', border: '1px dashed #cbd5e1', borderRadius: 6 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr auto', gap: 8 }}>
-                  <input className="input" placeholder="Upgrade name" value={up.product_name || ''} onChange={e => setItem(up.id, 'product_name', e.target.value)} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 8, marginBottom: 6 }}>
+                  <input className="input" placeholder="Upgrade / sub-item name" value={up.product_name || ''} onChange={e => setItem(up.id, 'product_name', e.target.value)} />
+                  <VendorSelect value={up.vendor || ''} onChange={v => setItem(up.id, 'vendor', v)} />
+                  <input className="input" placeholder="Description" value={up.specification || ''} onChange={e => setItem(up.id, 'specification', e.target.value)} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 8 }}>
                   <input className="input" type="number" placeholder="TP" value={up.transfer_price ?? ''} onChange={e => setItem(up.id, 'transfer_price', e.target.value)} />
                   <input className="input" type="number" placeholder="Std markup %" value={up.margin_pct ?? ''} onChange={e => setItem(up.id, 'margin_pct', e.target.value)} />
                   <input className="input" type="number" placeholder="Sell" value={up.customer_price ?? ''} onChange={e => setUpgradeSell(up.id, e.target.value)} />

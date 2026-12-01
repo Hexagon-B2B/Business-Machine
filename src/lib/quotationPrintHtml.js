@@ -121,7 +121,7 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '.box{border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;background:#f8fafc}' +
     '.box h3{margin:0 0 5px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#64748b;font-weight:700}' +
     '.box .v{font-size:13px;font-weight:700;line-height:1.3}' +
-    '.terms{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}' +
+    '.terms{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}' +
     '.term{border:1px solid #e2e8f0;border-radius:6px;padding:7px 9px;background:#fff}' +
     '.term label{display:block;font-size:8px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin-bottom:3px}' +
     '.term .tv{font-size:12.5px;font-weight:700;color:#0f172a;word-break:break-word;line-height:1.35}' +
@@ -181,7 +181,8 @@ export function formatQuotePrintHtml(quote, opts = {}) {
     '<div class="term"><label>Validity</label><div class="tv">' + esc(validityDisp) + '</div></div>' +
     '<div class="term"><label>Delivery TAT</label><div class="tv">' + esc(quote.delivery_tat || '—') + '</div></div>' +
     '<div class="term"><label>Payment terms</label><div class="tv">' + esc(quote.payment_terms || '—') + '</div></div>' +
-    '<div class="term term-loc"><label>Delivery location</label><div class="tv">' + esc(deliveryLocation || quote.transport_terms || '—') + '</div></div></div>' +
+    '<div class="term term-loc"><label>Delivery location</label><div class="tv">' + esc(deliveryLocation || '—') + '</div></div>' +
+    '<div class="term"><label>Transportation</label><div class="tv">' + esc(quote.transport_terms || '—') + '</div></div></div>' +
     '<table class="items"><thead><tr><th class="col-sl">SL</th><th class="col-desc">Description</th><th class="col-qty">Qty</th><th class="col-rate">Unit rate (₹)</th><th class="col-amt">Amount (₹)</th></tr></thead><tbody>' +
     bodyRows + '</tbody></table>' +
     '<div class="totals"><div><span>Subtotal (ex-tax)</span><span>₹ ' + total.toLocaleString('en-IN') + '</span></div>' +

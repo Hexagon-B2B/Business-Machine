@@ -197,6 +197,48 @@ export async function updateQuoteStatus(opportunityId, quoteId, status) {
   return { error }
 }
 
+export function formatQuoteForExcel(quote, { taxPct = DEFAULT_TAX_PCT } = {}) {
+  if (!quote) return ''
+  const items = quote.quotation_items || []
+  const groups = quoteGroups(items)
+  const lines = []
+  lines.push(['SL No', 'Brand', 'Description', 'Rate', 'Qty', 'Amount'].join('\t'))
+  let sl = 1
+  let subtotal = 0
+  for (const g of groups) {
+    if (g.isOptional) continue
+    const rate = g.qty > 0 ? Math.round((g.customerTotal / g.qty) * 100) / 100 : g.customerTotal
+    lines.push([sl++, (g.base.brand || '').trim(), g.mergedDescription, rate, g.qty, g.customerTotal].join('\t'))
+    subtotal += g.customerTotal
+  }
+  const optional = groups.filter(g => g.isOptional)
+  if (optional.length) {
+    lines.push('')
+    lines.push('Optional items')
+    for (const g of optional) {
+      const rate = g.qty > 0 ? Math.round((g.customerTotal / g.qty) * 100) / 100 : g.customerTotal
+      lines.push([sl++, (g.base.brand || '').trim(), g.mergedDescription, rate, g.qty, g.customerTotal].join('\t'))
+    }
+  }
+  const charges = items.filter(it => it.line_type === 'charge')
+  for (const c of charges) {
+    const amt = lineCustomerTotal(c)
+    lines.push([sl++, '', c.product_name || c.charge_kind || 'Charge', Number(c.customer_price) || 0, Number(c.quantity) || 1, amt].join('\t'))
+    subtotal += amt
+  }
+  const tax = Math.round(subtotal * (taxPct / 100) * 100) / 100
+  lines.push('')
+  lines.push(['', '', 'Subtotal', '', '', subtotal].join('\t'))
+  lines.push(['', '', `Tax ${taxPct}%`, '', '', tax].join('\t'))
+  lines.push(['', '', 'Grand total', '', '', Math.round((subtotal + tax) * 100) / 100].join('\t'))
+  const header = [
+    `Quotation: ${customerQuoteNo(quote)}`,
+    quote.validity_date ? `Validity: ${quote.validity_date}` : '',
+    quote.delivery_tat ? `Delivery TAT: ${quote.delivery_tat}` : '',
+  ].filter(Boolean).join(' | ')
+  return header + '\n' + lines.join('\n')
+}
+
 export async function loadCompanyQuotedItems(companyId) {
   if (!companyId) return { rows: [], error: null }
   const { data: opps, error } = await supabase

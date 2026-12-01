@@ -151,7 +151,10 @@ export default function Companies({ go, access }) {
 
   const columns = [
     { key: 'name', label: 'Company', bold: true, render: r => (
-      <div><div>{r.name}</div>{r.legal_name && r.legal_name !== r.name ? <div style={{ fontSize: 11, color: '#64748b' }}>{r.legal_name}</div> : null}</div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+        <span style={{ fontWeight: 600 }}>{r.name}</span>
+        {r.legal_name && r.legal_name !== r.name ? <span style={{ fontSize: 11, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.legal_name}</span> : null}
+      </div>
     )},
     { key: 'city', label: 'City', render: r => r.city || r.hq || r.hq_location || '—' },
     { key: 'owner', label: 'Owner', render: r => ownerMap[r.owner_id] || '—' },
@@ -172,9 +175,9 @@ export default function Companies({ go, access }) {
       {flash && <div className="notice" style={{ marginBottom: 10 }}>{flash}</div>}
       <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <input className="input" style={{ maxWidth: 280 }} placeholder="Search name, city, industry…" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />
-        <FilterTabs value={lifecycle} onChange={v => { setLifecycle(v); setPage(1) }} options={[{ value: 'all', label: 'All' }, ...LIFECYCLE.map(s => ({ value: s.value, label: s.label }))]} />
+        <FilterTabs value={lifecycle} onChange={v => { setLifecycle(v); setPage(1) }} options={[{ value: 'all', label: 'All' }, ...LIFECYCLE.map(s => ({ value: s, label: lifecycleLabel(s) }))]} />
       </div>
-      <DataTable columns={columns} rows={items} loading={loading} sortKey={sortKey} sortDir={sortDir} onSort={k => { setSortKey(k); setSortDir(d => sortKey === k && d === 'asc' ? 'desc' : 'asc') }} onRow={r => go('company', r.id)} page={page} total={total} pageSize={PAGE_SIZE} onPage={setPage} />
+      <DataTable columns={columns} rows={items} loading={loading} sortKey={sortKey} sortDir={sortDir} onSort={k => { setSortKey(k); setSortDir(d => sortKey === k && d === 'asc' ? 'desc' : 'asc') }} onRowClick={r => go('company', r.id)} page={page} total={total} pageSize={PAGE_SIZE} onPage={setPage} />
 
       {showCreate && (
         <Modal title="New company" onClose={() => setShowCreate(false)} width={720}>

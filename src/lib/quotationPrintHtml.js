@@ -34,7 +34,7 @@ export function formatQuotePrintHtml(quote, opts = {}) {
   const oppName = opts.opportunityName || ''
   const deliveryLocation = opts.deliveryLocation || quote.delivery_location || quote.delivery_loc || ''
   const qno = customerQuoteNo(quote)
-  const dated = formatDisplayDate(quote.created_at || new Date().toISOString())
+  const dated = formatDisplayDate(quote.sent_at || quote.updated_at || quote.created_at || new Date().toISOString())
   const validityDisp = formatDisplayDate(quote.validity_date)
   function esc(s) {
     return String(s ?? '')

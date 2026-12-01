@@ -20,12 +20,13 @@ export default function CompanyDetailModals(p) {
 
   return (
     <>
+      {/* contact: Full name + Salutation required for Kind Attention */}
       {showContact && (
-        <Modal title={editingContactId ? 'Edit contact' : 'Add contact'} onClose={() => setShowContact(false)} width={520}>
+        <Modal title={editingContactId ? 'Edit contact' : 'Add contact'} onClose={() => setShowContact(false)} width={560}>
           <form onSubmit={saveContact}>
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 12 }}>
               <Field label="Full name *"><input className="input" required value={cForm.full_name || ''} onChange={e => setCForm({ ...cForm, full_name: e.target.value })} /></Field>
-              <Field label="Salutation (for quote Kind Attention)">
+              <Field label="Salutation (Kind Attention)">
                 <select className="input" value={cForm.salutation || ''} onChange={e => setCForm({ ...cForm, salutation: e.target.value })}>
                   <option value="">— None —</option>
                   <option value="Mr.">Mr.</option>
@@ -37,9 +38,9 @@ export default function CompanyDetailModals(p) {
             </div>
             <Field label="Job title"><input className="input" value={cForm.job_title || ''} onChange={e => setCForm({ ...cForm, job_title: e.target.value })} /></Field>
             <Field label="Role"><select className="input" value={cForm.role || ''} onChange={e => setCForm({ ...cForm, role: e.target.value })}><option value="">—</option>{ROLES.map(r => <option key={r} value={r}>{r}</option>)}</select></Field>
-            <Field label="Email"><input className="input" type="email" value={cForm.email || ''} onChange={e => setCForm({ ...cForm, email: e.target.value })} onBlur={e => checkDup('email', e.target.value)} />{dupHints.email && <div style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>{dupHints.email}</div>}</Field>
-            <Field label="Mobile"><input className="input" value={cForm.phone || ''} onChange={e => setCForm({ ...cForm, phone: e.target.value })} onBlur={e => checkDup('phone', e.target.value)} />{dupHints.phone && <div style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>{dupHints.phone}</div>}</Field>
-            <Field label="Mobile 2"><input className="input" value={cForm.phone_mobile_2 || ''} onChange={e => setCForm({ ...cForm, phone_mobile_2: e.target.value })} onBlur={e => checkDup('phone_mobile_2', e.target.value)} />{dupHints.phone_mobile_2 && <div style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>{dupHints.phone_mobile_2}</div>}</Field>
+            <Field label="Email"><input className="input" type="email" value={cForm.email || ''} onChange={e => setCForm({ ...cForm, email: e.target.value })} onBlur={e => checkDup && checkDup('email', e.target.value)} />{dupHints?.email && <div style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>{dupHints.email}</div>}</Field>
+            <Field label="Mobile"><input className="input" value={cForm.phone || ''} onChange={e => setCForm({ ...cForm, phone: e.target.value })} onBlur={e => checkDup && checkDup('phone', e.target.value)} />{dupHints?.phone && <div style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>{dupHints.phone}</div>}</Field>
+            <Field label="Mobile 2"><input className="input" value={cForm.phone_mobile_2 || ''} onChange={e => setCForm({ ...cForm, phone_mobile_2: e.target.value })} onBlur={e => checkDup && checkDup('phone_mobile_2', e.target.value)} />{dupHints?.phone_mobile_2 && <div style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>{dupHints.phone_mobile_2}</div>}</Field>
             <Field label="Landline"><input className="input" value={cForm.phone_landline || ''} onChange={e => setCForm({ ...cForm, phone_landline: e.target.value })} /></Field>
             <Field label="Extension"><input className="input" value={cForm.phone_extension || ''} onChange={e => setCForm({ ...cForm, phone_extension: e.target.value })} /></Field>
             <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, marginBottom: 12 }}>

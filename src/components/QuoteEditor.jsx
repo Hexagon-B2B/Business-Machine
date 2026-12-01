@@ -21,7 +21,11 @@ export function QuoteEditor({
   return (
     <div className="card" style={{ padding: 14, marginBottom: 12, border: '1px solid #cbd5e1' }}>
       <div style={{ fontWeight: 700, marginBottom: 10 }}>
-        {mode === 'revise' ? `Revise ${baseQuote?.quotation_no || ''} → next version` : mode === 'edit-draft' ? 'Continue draft (save updates same quote)' : 'New quotation (saves as draft)'}
+        {mode === 'revise'
+          ? `Revise ${baseQuote?.quotation_no || ''} → next version`
+          : mode === 'edit-draft'
+            ? 'Continue draft (same quote number)'
+            : 'New quotation (saves as draft — one number per opportunity)'}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
@@ -45,7 +49,7 @@ export function QuoteEditor({
 
       {mode === 'revise' && (
         <div style={{ marginBottom: 12 }}>
-          <MiniLabel>Revision reason * (required to save)</MiniLabel>
+          <MiniLabel>Revision reason * (required to save next version)</MiniLabel>
           <input className="input" value={form.revision_reason || ''} onChange={e => setForm({ ...form, revision_reason: e.target.value })} placeholder="What changed" />
         </div>
       )}
@@ -137,13 +141,20 @@ export function QuoteEditor({
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12, flexWrap: 'wrap' }}>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-        <button type="button" className="btn primary" disabled={saving} onClick={onSave}>
-          {saving ? 'Saving…' : (
-            mode === 'revise' ? 'Save as next version'
-            : mode === 'edit-draft' ? 'Save draft'
-            : 'Save as draft'
-          )}
-        </button>
+        {mode === 'revise' ? (
+          <>
+            <button type="button" className="btn" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
+              {saving ? 'Saving…' : 'Save as draft'}
+            </button>
+            <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: false })}>
+              {saving ? 'Saving…' : 'Save as next version'}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
+            {saving ? 'Saving…' : (mode === 'edit-draft' ? 'Save draft' : 'Save as draft')}
+          </button>
+        )}
       </div>
     </div>
   )

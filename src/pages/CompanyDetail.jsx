@@ -116,12 +116,12 @@ export default function CompanyDetail({ id, go, access }) {
   async function addOpp(e) {
     e.preventDefault()
     if (!canCreateActivity(access, company?.owner_id)) {
-      alert('Only the Account Owner can create opportunities. Admin: Transfer ownership to yourself first.')
+      alert('Only the Account Owner can create opportunities.')
       return
     }
     setSaving(true)
     try {
-      const { data, error } = await createOppWithOptionalTask(oForm, id)
+      const { error } = await createOppWithOptionalTask(oForm, id)
       if (error) throw error
       setShowOpp(false); setOForm({ ...EMPTY_OPP_FORM }); await load(); showFlash('Opportunity created')
     } catch (err) {
@@ -182,14 +182,7 @@ export default function CompanyDetail({ id, go, access }) {
       delete payload[col]
       ;({ error } = await supabase.from('companies').update(payload).eq('id', id))
     }
-    await dropColAndRetry('employee_count')
-    await dropColAndRetry('gst_no')
-    await dropColAndRetry('hq')
-    await dropColAndRetry('short_name')
-    await dropColAndRetry('board_no')
-    await dropColAndRetry('pincode')
-    await dropColAndRetry('industry')
-    await dropColAndRetry('country')
+    for (const col of ['employee_count','gst_no','hq','short_name','board_no','pincode','industry','country']) await dropColAndRetry(col)
     setSaving(false)
     if (error) alert(error.message); else { setShowEdit(false); load(); showFlash('Company updated') }
   }
@@ -208,11 +201,17 @@ export default function CompanyDetail({ id, go, access }) {
   async function saveContact(e) {
     e.preventDefault()
     setSaving(true)
+    const prevMeta = (editingContactId && (contacts.find(c => c.id === editingContactId) || {}).metadata) || {}
     const payload = {
       full_name: cForm.full_name, job_title: cForm.job_title || null, role: cForm.role || null,
       email: cForm.email || null, phone: cForm.phone || null, phone_mobile_2: cForm.phone_mobile_2 || null,
       phone_landline: cForm.phone_landline || null, phone_extension: cForm.phone_extension || null,
-      company_id: id, metadata: { promo_opt_out: !!cForm.promo_opt_out, salutation: (cForm.salutation || '').trim() || null },
+      company_id: id,
+      metadata: {
+        ...prevMeta,
+        promo_opt_out: !!cForm.promo_opt_out,
+        salutation: (cForm.salutation || '').trim() || null,
+      },
     }
     let error
     if (editingContactId) ({ error } = await supabase.from('contacts').update(payload).eq('id', editingContactId))
@@ -281,8 +280,7 @@ export default function CompanyDetail({ id, go, access }) {
     e.preventDefault()
     setSaving(true)
     const { error } = await supabase.from('tasks').update({
-      title: editTask.title, status: editTask.status, priority: editTask.priority,
-      due_date: editTask.due_at || null,
+      title: editTask.title, status: editTask.status, priority: editTask.priority, due_date: editTask.due_at || null,
     }).eq('id', editTask.id)
     setSaving(false)
     if (error) alert(error.message); else { setEditTask(null); load() }

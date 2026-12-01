@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Badge } from '../ui'
 import {
   emptyItem, emptyUpgrade, emptyCharge, groupRollup, quoteGroups,
-  loadQuotesForOpp, saveQuotation, updateQuoteStatus,
+  loadQuotesForOpp, saveQuotation, updateQuoteStatus, discardDraftQuote,
   formatQuoteForExcel, customerQuoteNo, downloadQuotePdf, openQuotePrintWindow, DEFAULT_TAX_PCT,
 } from '../lib/quotations'
 import { QuoteEditor } from './QuoteEditor'
@@ -315,6 +315,15 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
     else load()
   }
 
+  async function discardDraft(q) {
+    if (!q || !opportunity?.id) return
+    if (!window.confirm('Discard this draft? The previous quotation will be restored and this draft will be removed.')) return
+    setError(''); setOk('')
+    const { error: err } = await discardDraftQuote(opportunity.id, q.id)
+    if (err) setError(err.message || 'Could not discard draft')
+    else { setOk('Draft discarded. Previous quotation restored.'); await load() }
+  }
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
@@ -368,6 +377,9 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
                   {q.status === 'draft' && (
                     <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setStatus(q.id, 'sent')}>Mark sent</button>
                   )}
+                  {q.status === 'draft' && quotes.some(x => x.status === 'superseded') && (
+                    <button type="button" className="btn" style={{ fontSize: 12, color: '#b91c1c' }} onClick={() => discardDraft(q)}>Discard draft</button>
+                  )}
                 </div>
               </div>
               {open && <QuotationExpandedPreview q={q} />}
@@ -387,7 +399,7 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
             <textarea ref={copyRef} className="input" rows={12} value={copyText} readOnly style={{ fontFamily: 'monospace', fontSize: 12 }} />
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
               <button type="button" className="btn" onClick={() => setShowCopy(false)}>Close</button>
-              <button type="button" className="btn primary" onClick={() => { try { copyRef.current?.select(); document.execCommand('copy') } catch (_) {} }}>Select + Copy</button>
+              <button type="button" className="btn primary" onClick={() => { try { navigator.clipboard.writeText(copyText); setOk('Copied'); setShowCopy(false) } catch (_) {} }}>Copy</button>
             </div>
           </div>
         </div>

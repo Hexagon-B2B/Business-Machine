@@ -32,7 +32,16 @@ export default function QuotationExpandedPreview({ q }) {
             {groups.map((g, i) => (
               <tr key={g.base?.id || i} style={{ background: i % 2 ? '#f8fafc' : '#fff' }}>
                 <td style={{ padding: '8px 6px', borderBottom: '1px solid #e2e8f0' }}>{i + 1}</td>
-                <td style={{ padding: '8px 6px', borderBottom: '1px solid #e2e8f0' }}><div style={{ fontWeight: 600 }}>{g.mergedDescription || g.base?.product_name || '—'}</div>{g.base?.brand ? <div style={{ fontSize: 12, color: '#64748b' }}>{g.base.brand}</div> : null}</td>
+                <td style={{ padding: '8px 6px', borderBottom: '1px solid #e2e8f0', verticalAlign: 'top' }}>
+                  <div style={{ fontWeight: 600 }}>{g.base?.product_name || '—'}</div>
+                  {g.base?.brand ? <div style={{ fontSize: 12, color: '#334155', marginTop: 2 }}>{g.base.brand}</div> : null}
+                  {g.base?.specification ? (
+                    <div style={{ fontSize: 12, color: '#475569', marginTop: 4, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{g.base.specification}</div>
+                  ) : null}
+                  {(g.upgrades || []).length > 0 && (
+                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>Incl: {(g.upgrades || []).map(u => u.product_name).filter(Boolean).join(', ')}</div>
+                  )}
+                </td>
                 <td style={{ padding: '8px 6px', borderBottom: '1px solid #e2e8f0', textAlign: 'right' }}>{g.qty}</td>
                 <td style={{ padding: '8px 6px', borderBottom: '1px solid #e2e8f0', textAlign: 'right' }}>{Number(g.unitCustomer || 0).toLocaleString('en-IN')}</td>
                 <td style={{ padding: '8px 6px', borderBottom: '1px solid #e2e8f0', textAlign: 'right', fontWeight: 700 }}>{Number(g.customerTotal || 0).toLocaleString('en-IN')}</td>
@@ -69,7 +78,7 @@ export default function QuotationExpandedPreview({ q }) {
               <div style={{ textAlign: 'right', fontSize: 12, opacity: 0.9 }}>{customerQuoteNo(q)} · v{q.version || 1}</div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', borderTop: '1px solid #fcd34d', background: '#fff' }}>
-              {[['Transfer (cost)', `₹ ${fmt(cost)}`, '#0f172a'], ['Customer (revenue)', `₹ ${fmt(revenue)}`, '#0f172a'], ['Gross profit', `₹ ${fmt(profit)}`, profit >= 0 ? '#065f46' : '#991b1b'], ['Gross margin', `${mgnPct}%`, mgnPct >= 0 ? '#065f46' : '#991b1b']].map(([lab, val, col]) => (
+              {[['Transfer (cost)', `\u20b9 ${fmt(cost)}`, '#0f172a'], ['Customer (revenue)', `\u20b9 ${fmt(revenue)}`, '#0f172a'], ['Gross profit', `\u20b9 ${fmt(profit)}`, profit >= 0 ? '#065f46' : '#991b1b'], ['Gross margin', `${mgnPct}%`, mgnPct >= 0 ? '#065f46' : '#991b1b']].map(([lab, val, col]) => (
                 <div key={lab} style={{ padding: '12px 14px', borderRight: '1px solid #fde68a' }}>
                   <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#a16207' }}>{lab}</div>
                   <div style={{ fontSize: 16, fontWeight: 800, color: col, marginTop: 2 }}>{val}</div>

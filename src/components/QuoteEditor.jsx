@@ -21,22 +21,22 @@ export function QuoteEditor({
   function setTransportMode(modeVal) {
     setForm(f => {
       let nextItems = [...(f.items || [])]
-      const hasTransport = nextItems.some(it => it.line_type === 'charge' && (it.charge_kind === 'transport' || /transport/i.test(it.product_name || '')))
+      const hasTransport = nextItems.some(it => it.line_type === 'charge' && (it.charge_kind === 'transport' || /transport|freight/i.test(it.product_name || '')))
       if (modeVal === 'chargeable' && !hasTransport) {
         nextItems = [...nextItems, {
           id: 'tmp_' + Math.random().toString(36).slice(2, 9),
-          line_type: 'charge', parent_id: null, product_name: 'Transportation', specification: '', brand: '',
+          line_type: 'charge', parent_id: null, product_name: 'Freight charges', specification: '', brand: '',
           model_part_no: '', vendor: '', quantity: 1, transfer_price: '', customer_price: '',
           margin_pct: '', min_margin_pct: '', billing: 'on_bill', charge_kind: 'transport', notes: '', optionality: 'mandatory',
         }]
       }
-      if (modeVal === 'free') {
-        nextItems = nextItems.filter(it => !(it.line_type === 'charge' && (it.charge_kind === 'transport' || /transport/i.test(it.product_name || ''))))
+      if (modeVal === 'free' || modeVal === '') {
+        nextItems = nextItems.filter(it => !(it.line_type === 'charge' && (it.charge_kind === 'transport' || /transport|freight/i.test(it.product_name || ''))))
       }
       return {
         ...f,
         transport_mode: modeVal,
-        transport_terms: modeVal === 'free' ? 'Free delivery' : (modeVal === 'chargeable' ? 'Chargeable' : (f.transport_terms || '')),
+        transport_terms: modeVal === 'chargeable' ? 'Chargeable' : '',
         items: nextItems,
       }
     })
@@ -71,7 +71,7 @@ export function QuoteEditor({
         </div>
         <div>
           <MiniLabel>Transportation</MiniLabel>
-          <select className="input" value={form.transport_mode || (form.transport_terms === 'Free delivery' ? 'free' : form.transport_terms ? 'chargeable' : '')} onChange={e => setTransportMode(e.target.value)}>
+          <select className="input" value={form.transport_mode || (form.transport_terms === 'Chargeable' ? 'chargeable' : '')} onChange={e => setTransportMode(e.target.value)}>
             <option value="">—</option>
             <option value="free">Free</option>
             <option value="chargeable">Chargeable</option>
@@ -114,7 +114,10 @@ export function QuoteEditor({
             </div>
             <div style={{ marginBottom: 8 }}>
               <MiniLabel>Description / specification</MiniLabel>
-              <input className="input" value={prod.specification || ''} onChange={e => setItem(prod.id, 'specification', e.target.value)} placeholder="What this product includes" />
+              <textarea className="input" rows={2} value={prod.specification || ''} placeholder="Full product details"
+                onChange={e => setItem(prod.id, 'specification', e.target.value)}
+                onInput={e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 280) + 'px' }}
+                style={{ resize: 'vertical', minHeight: 56, overflow: 'hidden' }} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 8 }}>
               <div>
@@ -150,7 +153,7 @@ export function QuoteEditor({
                 <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 8, marginBottom: 6 }}>
                   <input className="input" placeholder="Upgrade / sub-item name" value={up.product_name || ''} onChange={e => setItem(up.id, 'product_name', e.target.value)} />
                   <VendorSelect value={up.vendor || ''} onChange={v => setItem(up.id, 'vendor', v)} />
-                  <input className="input" placeholder="Description" value={up.specification || ''} onChange={e => setItem(up.id, 'specification', e.target.value)} />
+                  <textarea className="input" rows={1} placeholder="Description" value={up.specification || ''} onChange={e => setItem(up.id, 'specification', e.target.value)} onInput={e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px' }} style={{ resize: 'vertical', minHeight: 36, overflow: 'hidden' }} />
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 8 }}>
                   <input className="input" type="number" placeholder="TP" value={up.transfer_price ?? ''} onChange={e => setItem(up.id, 'transfer_price', e.target.value)} />
@@ -165,21 +168,55 @@ export function QuoteEditor({
       })}
 
       {items.filter(it => it.line_type === 'charge').map(ch => (
-        <div key={ch.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10, marginBottom: 8, display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 8 }}>
-          <input className="input" placeholder={ch.charge_kind === 'transport' ? 'Transportation' : 'Charge name'} value={ch.product_name || ''} onChange={e => setItem(ch.id, 'product_name', e.target.value)} />
-          <input className="input" type="number" placeholder="Amount" value={ch.customer_price ?? ''} onChange={e => setItem(ch.id, 'customer_price', e.target.value)} />
-          <button type="button" className="btn" style={{ color: '#b91c1c' }} onClick={() => removeItem(ch.id)}>×</button>
-        </div>
+        ch.charge_kind === 'transport' ? (
+          <div key={ch.id} style={{ border: '1px solid #fdba74', borderRadius: 8, padding: 10, marginBottom: 8, background: '#fff7ed' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 1fr auto', gap: 8 }}>
+              <input className="input" placeholder="Freight charges" value={ch.product_name || ''} onChange={e => setItem(ch.id, 'product_name', e.target.value)} />
+              <input className="input" type="number" placeholder="Transfer price" value={ch.transfer_price ?? ''} onChange={e => {
+                const tp = Number(e.target.value) || 0
+                const m = ch.margin_pct === '' || ch.margin_pct == null ? null : Number(ch.margin_pct)
+                const sell = m == null || Number.isNaN(m) || tp <= 0 ? ch.customer_price : Math.round(tp * (1 + m / 100) * 100) / 100
+                setForm(f => ({ ...f, items: f.items.map(it => it.id === ch.id ? { ...it, transfer_price: e.target.value, customer_price: sell } : it) }))
+              }} />
+              <input className="input" type="number" placeholder="Markup %" value={ch.margin_pct ?? ''} onChange={e => {
+                const tp = Number(ch.transfer_price) || 0
+                const raw = e.target.value
+                const m = raw === '' ? null : Number(raw)
+                const sell = m == null || Number.isNaN(m) || tp <= 0 ? ch.customer_price : Math.round(tp * (1 + m / 100) * 100) / 100
+                setForm(f => ({ ...f, items: f.items.map(it => it.id === ch.id ? { ...it, margin_pct: raw, customer_price: sell } : it) }))
+              }} />
+              <input className="input" type="number" placeholder="Customer price" value={ch.customer_price ?? ''} onChange={e => setItem(ch.id, 'customer_price', e.target.value)} />
+              <button type="button" className="btn" style={{ color: '#b91c1c' }} onClick={() => removeItem(ch.id)}>×</button>
+            </div>
+          </div>
+        ) : (
+          <div key={ch.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10, marginBottom: 8, display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 8 }}>
+            <input className="input" placeholder="Charge name" value={ch.product_name || ''} onChange={e => setItem(ch.id, 'product_name', e.target.value)} />
+            <input className="input" type="number" placeholder="Amount" value={ch.customer_price ?? ''} onChange={e => setItem(ch.id, 'customer_price', e.target.value)} />
+            <button type="button" className="btn" style={{ color: '#b91c1c' }} onClick={() => removeItem(ch.id)}>×</button>
+          </div>
+        )
       ))}
 
-      <div style={{ marginTop: 12, padding: 12, borderRadius: 8, background: '#fff7ed', border: '1px solid #fdba74' }}>
-        <div style={{ fontWeight: 700, marginBottom: 6, color: '#9a3412' }}>Summary (draft OK — fill rates later)</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, fontSize: 13 }}>
-          <div>Transfer <strong>₹{Math.round(transferTotal).toLocaleString('en-IN')}</strong></div>
-          <div>Customer <strong>₹{Math.round(customerTotal).toLocaleString('en-IN')}</strong></div>
-          <div>Gross margin <strong>₹{Math.round(gross).toLocaleString('en-IN')}</strong> ({Number.isFinite(marginPct) ? marginPct.toFixed(1) : '—'}%)</div>
+      <div style={{
+        position: 'fixed', bottom: 12, left: 12, right: 12, zIndex: 120, fontSize: 13, padding: '12px 16px',
+        background: '#fffbeb', borderRadius: 12, border: '2px solid #f59e0b',
+        boxShadow: '0 8px 28px rgba(15,23,42,0.22)', maxWidth: 920, margin: '0 auto',
+        display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center',
+      }}>
+        <div>
+          <strong style={{ color: '#92400e' }}>Quotation summary</strong>
+          <span style={{ color: '#a16207' }}> · updates as you type</span>
+        </div>
+        <div style={{ fontWeight: 800, color: '#0f172a' }}>
+          Transfer ₹{Math.round(transferTotal).toLocaleString('en-IN')}
+          <span style={{ margin: '0 10px', color: '#fcd34d' }}>|</span>
+          Customer ₹{Math.round(customerTotal).toLocaleString('en-IN')}
+          <span style={{ margin: '0 10px', color: '#fcd34d' }}>|</span>
+          Margin ₹{Math.round(gross).toLocaleString('en-IN')} ({Number.isFinite(marginPct) ? marginPct.toFixed(1) : '—'}%)
         </div>
       </div>
+      <div style={{ height: 72 }} />
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12, flexWrap: 'wrap' }}>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>

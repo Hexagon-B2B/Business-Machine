@@ -212,8 +212,11 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Stage">
-            <select className="input" value={stage} onChange={e => setRow({ ...row, stage: e.target.value })}>
-              {OPP_STAGES.map(s => <option key={s} value={s}>{oppStageLabel(s)}</option>)}
+            <select className="input" value={stage || ""} onChange={e => setRow({ ...row, stage: e.target.value })} style={{ color: "#0f172a", background: "#fff" }}>
+              {!stage && <option value="">— Select stage —</option>}
+              {OPP_STAGES.map(s => (
+                <option key={s} value={s} style={{ color: "#0f172a", background: "#fff" }}>{oppStageLabel(s)}</option>
+              ))}
             </select>
           </Field>
           <Field label="Deal size"><input className="input" type="number" value={row.deal_size ?? ''} onChange={e => setRow({ ...row, deal_size: e.target.value })} /></Field>
@@ -323,13 +326,15 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                 <input className="input" style={{ width: 90 }} type="number" min={0} max={p.remaining} placeholder="Qty" value={dispatchForm.lines[p.id] ?? ''} onChange={e => setDispatchForm(f => ({ ...f, lines: { ...f.lines, [p.id]: e.target.value } }))} />
               </div>
             ))}
-            <button type="submit" className="btn primary" disabled={dispatchBusy} style={{ marginTop: 8 }}>{dispatchBusy ? 'Saving…' : 'Add dispatch'}</button>
+            <div style={{ marginTop: 10 }}>
+              <button type="submit" className="btn primary" disabled={dispatchBusy}>{dispatchBusy ? 'Saving…' : 'Add dispatch'}</button>
+            </div>
           </form>
         </div>
       )}
 
       {showQuote && (
-        <div className="card" style={{ padding: 14, marginTop: 14 }}>
+        <div style={{ marginTop: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 10 }}>2. Quotations</div>
           <QuotationPanel
             opportunity={{

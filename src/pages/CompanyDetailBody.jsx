@@ -86,7 +86,7 @@ export default function CompanyDetailBody(p) {
           <table className="table">
             <thead><tr><th>Name</th><th>Title</th><th>Phones</th><th>Email</th><th></th></tr></thead>
             <tbody>
-              {activeContacts.map(ct => (
+              {(activeContacts || contacts || []).map(ct => (
                 <tr key={ct.id}>
                   <td style={{ fontWeight: 600 }}>{ct.full_name}</td>
                   <td>{ct.job_title || '—'}</td>
@@ -98,13 +98,13 @@ export default function CompanyDetailBody(p) {
                   </td>
                 </tr>
               ))}
-              {!activeContacts.length && <tr><td colSpan={5} className="empty">No active contacts</td></tr>}
+              {!(activeContacts || contacts || []).length && <tr><td colSpan={5} className="empty">No active contacts</td></tr>}
             </tbody>
           </table>
-          {leftContacts.length > 0 && (
+          {(leftContacts || []).length > 0 && (
             <div style={{ padding: 12 }}>
               <div style={{ fontWeight: 700, marginBottom: 8 }}>Left</div>
-              {leftContacts.map(ct => (
+              {(leftContacts || []).map(ct => (
                 <div key={ct.id} style={{ display: 'flex', justifyContent: 'space-between', padding: 6 }}>
                   <span>{ct.full_name}</span>
                   <button type="button" className="btn" style={{ fontSize: 11 }} onClick={() => restoreContact(ct)}>Restore</button>

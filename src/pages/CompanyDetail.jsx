@@ -4,7 +4,7 @@ import { lifecycleLabel, isTaskOpen, LIFECYCLE, notQualifiedReasonLabel } from '
 import { canCreateActivity } from '../access'
 import CompanyDetailBody from './CompanyDetailBody'
 import CompanyDetailModals from './CompanyDetailModals'
-import OpportunityDetail from './OpportunityDetail'
+import OpportunityDetail from '../components/OpportunityDetail'
 
 export default function CompanyDetail({ id, go, access }) {
   const [company, setCompany] = useState(null)
@@ -215,7 +215,7 @@ export default function CompanyDetail({ id, go, access }) {
     <div>
       {flash && <div className="notice" style={{ marginBottom: 10 }}>{flash}</div>}
       {selectedOpp ? (
-        <OpportunityDetail opportunity={{ ...selectedOpp, companies: company, _contacts: contacts }} onBack={() => { setSelectedOpp(null); load() }} onTotalChange={v => setSelectedOpp(o => o ? { ...o, deal_size: v } : o)} />
+        <OpportunityDetail opportunity={{ ...selectedOpp, companies: company }} contacts={contacts} onClose={() => { setSelectedOpp(null); load() }} onSaved={() => load()} />
       ) : (
         <CompanyDetailBody
           company={company} contacts={contacts} tasks={tasks} meetings={meetings} opps={opps}

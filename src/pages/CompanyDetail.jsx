@@ -49,13 +49,28 @@ export default function CompanyDetail({ id, go, access }) {
     const { data: co, error: coErr } = await supabase.from('companies').select('*').eq('id', id).maybeSingle()
     if (coErr || !co) { setLoadError(coErr?.message || 'Company not found'); setLoading(false); return }
     setCompany(co)
-    const [ct, tk, mt, op] = await Promise.all([
-      supabase.from('contacts').select('*').eq('company_id', id).neq('state', 'deleted').order('full_name'),
-      supabase.from('tasks').select('*').eq('company_id', id).neq('state', 'deleted').order('due_date'),
-      supabase.from('meetings_calls').select('*').eq('company_id', id).neq('state', 'deleted').order('scheduled_at', { ascending: false }),
-      supabase.from('opportunities').select('*').eq('company_id', id).neq('state', 'deleted').order('created_at', { ascending: false }),
+    async function safeList(table, orderCol, asc = true) {
+      // Prefer not-deleted; include null state. Retry without order if column missing.
+      let q = supabase.from(table).select('*').eq('company_id', id).or('state.is.null,state.neq.deleted')
+      if (orderCol) q = q.order(orderCol, { ascending: asc, nullsFirst: false })
+      let res = await q
+      if (res.error && /column|order|due_date|due_at|scheduled_at/i.test(res.error.message || '')) {
+        res = await supabase.from(table).select('*').eq('company_id', id).or('state.is.null,state.neq.deleted')
+      }
+      if (res.error) {
+        // last resort: company_id only
+        res = await supabase.from(table).select('*').eq('company_id', id)
+      }
+      if (res.error) showFlash(table + ': ' + res.error.message)
+      return res.data || []
+    }
+    const [ctRows, tkRows, mtRows, opRows] = await Promise.all([
+      safeList('contacts', 'full_name', true),
+      safeList('tasks', 'due_at', true),
+      safeList('meetings_calls', 'scheduled_at', false),
+      safeList('opportunities', 'created_at', false),
     ])
-    setContacts(ct.data || []); setTasks(tk.data || []); setMeetings(mt.data || []); setOpps(op.data || [])
+    setContacts(ctRows); setTasks(tkRows); setMeetings(mtRows); setOpps(opRows)
     if (co.owner_id) {
       const { data: prof } = await supabase.from('profiles').select('id, full_name, email').eq('id', co.owner_id).maybeSingle()
       setOwnerProfile(prof)
@@ -165,7 +180,7 @@ export default function CompanyDetail({ id, go, access }) {
     if (!canCreateActivity(access, company?.owner_id)) { alert('Only the Account Owner can create tasks.'); return }
     if (!tForm.title.trim()) return
     setSaving(true)
-    const { error } = await supabase.from('tasks').insert({ company_id: id, title: tForm.title.trim(), description: tForm.description || null, priority: tForm.priority || 'medium', due_date: tForm.due_at || null, status: 'open', state: 'active', source: 'user' })
+    const { error } = await supabase.from('tasks').insert({ company_id: id, title: tForm.title.trim(), description: tForm.description || null, priority: tForm.priority || 'medium', due_at: tForm.due_at || null, due_date: tForm.due_at || null, status: 'open', state: 'active', source: 'user' })
     setSaving(false)
     if (error) showFlash(error.message); else { setShowTask(false); setTForm({ title: '', description: '', priority: 'medium', due_at: '', contact_id: '' }); load() }
   }
@@ -183,7 +198,7 @@ export default function CompanyDetail({ id, go, access }) {
   async function saveEditTask(e) {
     e.preventDefault(); setSaving(true)
     const status = editTask.status === 'done' ? 'completed' : (editTask.status || 'open')
-    const { error } = await supabase.from('tasks').update({ title: editTask.title, status, priority: editTask.priority, due_date: editTask.due_at || null }).eq('id', editTask.id)
+    const { error } = await supabase.from('tasks').update({ title: editTask.title, status, priority: editTask.priority, due_at: editTask.due_at || null, due_date: editTask.due_at || null }).eq('id', editTask.id)
     if (!error && (status === 'completed' || status === 'done') && editTask.next_due) {
       await supabase.from('tasks').insert({ company_id: id, title: (editTask.next_title || ('Follow-up: ' + (editTask.title || ''))).slice(0, 200), description: 'Follow-up after: ' + (editTask.title || ''), priority: editTask.priority || 'medium', status: 'open', due_at: editTask.next_due, state: 'active', source: 'user', metadata: { origin: 'task_complete', parent_task_id: editTask.id } })
     }
@@ -207,7 +222,7 @@ export default function CompanyDetail({ id, go, access }) {
   const tabs = [
     { id: 'overview', label: 'Overview' },
     { id: 'contacts', label: `Contacts (${contacts.length})` },
-    { id: 'tasks', label: `Tasks (${tasks.filter(t => isTaskOpen(t.status)).length})` },
+    { id: 'tasks', label: `Tasks (${tasks.length})` },
     { id: 'meetings', label: `Calls & meetings (${meetings.length})` },
     { id: 'opportunities', label: `Opportunities (${opps.length})` },
   ]
@@ -219,9 +234,13 @@ export default function CompanyDetail({ id, go, access }) {
       ) : (
         <CompanyDetailBody
           company={company} contacts={contacts} tasks={tasks} meetings={meetings} opps={opps}
+          activeContacts={contacts.filter(c => (c.contact_status || 'active') !== 'left')}
+          leftContacts={contacts.filter(c => (c.contact_status || 'active') === 'left')}
+          mayCreate={canCreateActivity(access, company?.owner_id)}
           ownerProfile={ownerProfile} signals={signals} tab={tab} tabs={tabs} setTab={setTab}
           access={access} go={go} id={id} flash={flash}
           setShowContact={setShowContact} setCForm={setCForm}
+          setEditingContactId={() => {}} setDupHints={() => {}}
           setShowTask={setShowTask} setTForm={setTForm} setShowMeeting={setShowMeeting} setMForm={setMForm}
           setShowOpp={setShowOpp} setOForm={setOForm} setEditCompany={setEditCompany} setEditContact={setEditContact}
           setEditTask={setEditTask} setEditMeeting={setEditMeeting} selectedOpp={selectedOpp} setSelectedOpp={setSelectedOpp} load={load}

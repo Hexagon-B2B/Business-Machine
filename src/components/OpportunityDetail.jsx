@@ -4,66 +4,8 @@ import { OPP_STAGES, oppStageLabel, normalizeOppStage } from '../constants'
 import { Field, Actions, Badge } from '../ui'
 import QuotationPanel from './QuotationPanel'
 
-function StageSelect({ value, onChange }) {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef(null)
-  useEffect(() => {
-    function onDoc(e) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [])
-  const safeValue = normalizeOppStage(value) || value || 'requirement'
-  const label = oppStageLabel(safeValue) || safeValue || '— Select stage —'
-  return (
-    <div ref={wrapRef} style={{ position: 'relative' }}>
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        style={{
-          textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          width: '100%', minHeight: 44, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 11,
-          background: '#fff', color: '#0f172a', fontSize: 16, fontFamily: 'inherit',
-        }}
-      >
-        <span style={{ color: '#0f172a' }}>{label}</span>
-        <span style={{ color: '#64748b' }}>▾</span>
-      </button>
-      {open && (
-        <div style={{
-          position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4, zIndex: 200,
-          background: '#fff', border: '1px solid #cbd5e1', borderRadius: 10,
-          maxHeight: 320, overflowY: 'auto', boxShadow: '0 10px 28px rgba(15,23,42,0.16)',
-        }}>
-          {OPP_STAGES.map(s => {
-            const optLabel = oppStageLabel(s) || s
-            const selected = s === safeValue
-            return (
-              <div
-                key={s}
-                role="option"
-                aria-selected={selected}
-                onClick={() => { onChange(s); setOpen(false) }}
-                style={{
-                  display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px',
-                  border: 0, borderBottom: '1px solid #f1f5f9',
-                  background: selected ? '#dbeafe' : '#fff',
-                  color: '#0f172a', cursor: 'pointer', fontSize: 14, fontWeight: selected ? 700 : 500,
-                  fontFamily: 'inherit',
-                }}
-              >
-                {optLabel}
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved, goCompany }) {
+export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved, goCompany, onBack }) {
+  const close = onClose || onBack
   const [row, setRow] = useState(null)
   const [saving, setSaving] = useState(false)
   const [flash, setFlash] = useState('')
@@ -117,7 +59,11 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     return () => { cancelled = true }
   }, [opportunity?.company_id, opportunity?.id, contacts])
 
-  const contactOptions = (Array.isArray(contacts) && contacts.length > 0) ? contacts : loadedContacts
+  const contactOptions = (Array.isArray(contacts) && contacts.length > 0)
+    ? contacts
+    : (Array.isArray(opportunity?._contacts) && opportunity._contacts.length > 0)
+      ? opportunity._contacts
+      : loadedContacts
   const stage = normalizeOppStage(row?.stage) || row?.stage || 'requirement'
 
   async function saveDeal(e) {
@@ -239,7 +185,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     const { error } = await supabase.from('opportunities').update({ state: 'deleted', deleted_at: new Date().toISOString() }).eq('id', row.id)
     setSaving(false)
     if (error) { setFlash(error.message); return }
-    if (onClose) onClose()
+    if (close) close()
     if (onSaved) onSaved()
   }
 
@@ -257,7 +203,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
             <button type="button" className="btn" onClick={() => goCompany(row.company_id)}>Open company</button>
           )}
           <button type="button" className="btn" onClick={() => setShowQuote(s => !s)}>{showQuote ? 'Hide quotations' : 'Show quotations'}</button>
-          {onClose && <button type="button" className="btn" onClick={onClose}>← Back to list</button>}
+          {close && <button type="button" className="btn" onClick={close}>← Back to list</button>}
           <button type="button" className="btn" style={{ color: '#b91c1c' }} onClick={softDeleteOpportunity}>Delete → Trash</button>
         </div>
       </div>
@@ -271,20 +217,29 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Stage">
-            <StageSelect value={stage} onChange={v => setRow({ ...row, stage: v })} />
-            <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <select
+              className="input"
+              value={stage || 'requirement'}
+              onChange={e => setRow({ ...row, stage: e.target.value })}
+              style={{ color: '#0f172a', background: '#fff' }}
+            >
+              {OPP_STAGES.map(s => (
+                <option key={s} value={s}>{oppStageLabel(s) || s}</option>
+              ))}
+            </select>
+            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {OPP_STAGES.map(s => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setRow({ ...row, stage: s })}
                   style={{
-                    padding: '7px 11px',
+                    padding: '6px 10px',
                     borderRadius: 8,
                     border: s === stage ? '2px solid #1d4ed8' : '1px solid #cbd5e1',
                     background: s === stage ? '#dbeafe' : '#ffffff',
                     color: '#0f172a',
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: s === stage ? 700 : 500,
                     cursor: 'pointer',
                     lineHeight: 1.2,
@@ -294,8 +249,8 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                 </button>
               ))}
             </div>
-            <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
-              Click a stage button to move this opportunity, then Save deal details.
+            <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+              Click a stage button (or use the list) to move this opportunity, then Save deal details.
             </div>
           </Field>
           <Field label="Deal size"><input className="input" type="number" value={row.deal_size ?? ''} onChange={e => setRow({ ...row, deal_size: e.target.value })} /></Field>
@@ -343,7 +298,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
             </Field>
           </div>
         )}
-        <Actions saving={saving} onCancel={onClose} label="Save deal details" />
+        <Actions saving={saving} onCancel={close} label="Save deal details" />
       </form>
 
       {(stage === 'approved' || stage === 'won') && (

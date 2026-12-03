@@ -151,14 +151,32 @@ export function QuoteEditor({
             {upgrades.map(up => (
               <div key={up.id} style={{ marginTop: 8, marginLeft: 12, padding: 8, background: '#fff', border: '1px dashed #cbd5e1', borderRadius: 6 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 8, marginBottom: 6 }}>
-                  <input className="input" placeholder="Upgrade / sub-item name" value={up.product_name || ''} onChange={e => setItem(up.id, 'product_name', e.target.value)} />
-                  <VendorSelect value={up.vendor || ''} onChange={v => setItem(up.id, 'vendor', v)} />
-                  <textarea className="input" rows={1} placeholder="Description" value={up.specification || ''} onChange={e => setItem(up.id, 'specification', e.target.value)} onInput={e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px' }} style={{ resize: 'vertical', minHeight: 36, overflow: 'hidden' }} />
+                  <div>
+                    <MiniLabel>Upgrade / sub-item name</MiniLabel>
+                    <input className="input" placeholder="Name" value={up.product_name || ''} onChange={e => setItem(up.id, 'product_name', e.target.value)} />
+                  </div>
+                  <div>
+                    <MiniLabel>Vendor</MiniLabel>
+                    <VendorSelect value={up.vendor || ''} onChange={v => setItem(up.id, 'vendor', v)} />
+                  </div>
+                  <div>
+                    <MiniLabel>Description</MiniLabel>
+                    <textarea className="input" rows={1} placeholder="Description" value={up.specification || ''} onChange={e => setItem(up.id, 'specification', e.target.value)} onInput={e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px' }} style={{ resize: 'vertical', minHeight: 36, overflow: 'hidden' }} />
+                  </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 8 }}>
-                  <input className="input" type="number" placeholder="TP" value={up.transfer_price ?? ''} onChange={e => setItem(up.id, 'transfer_price', e.target.value)} />
-                  <input className="input" type="number" placeholder="Std markup %" value={up.margin_pct ?? ''} onChange={e => setItem(up.id, 'margin_pct', e.target.value)} />
-                  <input className="input" type="number" placeholder="Sell" value={up.customer_price ?? ''} onChange={e => setUpgradeSell(up.id, e.target.value)} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 8, alignItems: 'end' }}>
+                  <div>
+                    <MiniLabel>Transfer price</MiniLabel>
+                    <input className="input" type="number" placeholder="TP" value={up.transfer_price ?? ''} onChange={e => setItem(up.id, 'transfer_price', e.target.value)} />
+                  </div>
+                  <div>
+                    <MiniLabel>Std markup %</MiniLabel>
+                    <input className="input" type="number" placeholder="%" value={up.margin_pct ?? ''} onChange={e => setItem(up.id, 'margin_pct', e.target.value)} />
+                  </div>
+                  <div>
+                    <MiniLabel>Sell</MiniLabel>
+                    <input className="input" type="number" placeholder="Sell" value={up.customer_price ?? ''} onChange={e => setUpgradeSell(up.id, e.target.value)} />
+                  </div>
                   <button type="button" className="btn" style={{ fontSize: 11, color: '#b91c1c' }} onClick={() => removeItem(up.id)}>×</button>
                 </div>
               </div>

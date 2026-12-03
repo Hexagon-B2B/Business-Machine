@@ -154,12 +154,28 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
     } catch (ex) { setOk(''); setError(ex.message || 'PDF download failed') }
   }
 
+  function upgradeSellFromStd(it) {
+    const tp = Number(it.transfer_price) || 0
+    let std = null
+    if (it.margin_pct !== '' && it.margin_pct != null && !Number.isNaN(Number(it.margin_pct))) std = Number(it.margin_pct)
+    else if (it.min_margin_pct !== '' && it.min_margin_pct != null && !Number.isNaN(Number(it.min_margin_pct))) std = Number(it.min_margin_pct)
+    if (std == null || tp <= 0) return null
+    return Math.round(tp * (1 + std / 100) * 100) / 100
+  }
+
   function setItem(id, key, val) {
     setForm(f => {
       let items = f.items.map(it => {
         if (it.id !== id) return it
         const next = { ...it, [key]: val }
+        // Std markup and min stay in sync on upgrades (same principle as before)
         if (it.line_type === 'upgrade' && key === 'margin_pct') next.min_margin_pct = val
+        // Auto-fill Sell from TP × (1 + Std markup %) — same formula groupRollup uses
+        if (it.line_type === 'upgrade' && (key === 'margin_pct' || key === 'min_margin_pct' || key === 'transfer_price')) {
+          const sell = upgradeSellFromStd(next)
+          if (sell != null) next.customer_price = sell
+          else if (key === 'margin_pct' && (val === '' || val == null)) next.customer_price = ''
+        }
         return next
       })
       const changed = items.find(it => it.id === id)

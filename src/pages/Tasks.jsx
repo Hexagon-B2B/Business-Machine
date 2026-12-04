@@ -38,7 +38,7 @@ export default function Tasks({ go }) {
 
   useEffect(() => { load() }, [filter, sourceFilter, page, sortKey, sortDir])
   useEffect(() => {
-    supabase.from('companies').select('id, name, city').neq('state', 'deleted').order('name').limit(3000)
+    supabase.from('companies').select('id, name, city').or('state.is.null,state.neq.deleted').order('name').limit(3000)
       .then(({ data }) => setCompanies(data || []))
   }, [])
 
@@ -61,7 +61,7 @@ export default function Tasks({ go }) {
     const sortSpec = SORT_MAP[sortKey] || SORT_MAP.due_at
     let q = supabase.from('tasks')
       .select('id, title, description, priority, status, due_at, company_id, source, metadata, state, companies(name)', { count: 'exact' })
-      .neq('state', 'deleted')
+      .or('state.is.null,state.neq.deleted')
     if (sortSpec.foreignTable) {
       q = q.order(sortSpec.col, { ascending: sortDir === 'asc', nullsFirst: false, foreignTable: sortSpec.foreignTable })
     } else {

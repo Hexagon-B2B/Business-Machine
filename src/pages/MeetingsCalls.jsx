@@ -25,14 +25,35 @@ export default function MeetingsCalls({ go }) {
   useEffect(() => { load() }, [filter, sortKey, sortDir, page])
   function showFlash(msg) { setFlash(msg); setTimeout(() => setFlash(''), 4000) }
 
+  function statusForDb(s) {
+    const v = String(s || 'open').toLowerCase()
+    if (v === 'done') return 'completed'
+    return v
+  }
+
   async function load() {
     setLoading(true)
-    let q = supabase.from('meetings_calls')
+    const SORT_MAP = {
+      type: { col: 'type' },
+      subject: { col: 'subject' },
+      company: { col: 'name', foreignTable: 'companies' },
+      status: { col: 'status' },
+      outcome: { col: 'outcome' },
+      next_action: { col: 'next_action' },
+      when: { col: 'scheduled_at' },
+    }
+    const sortSpec = SORT_MAP[sortKey] || SORT_MAP.when
+    let query = supabase.from('meetings_calls')
       .select('id, type, subject, description, outcome, next_action, scheduled_at, status, company_id, contact_id, companies(name)', { count: 'exact' })
-      .neq('state', 'deleted')
-    if (filter !== 'all') q = q.eq('type', filter)
-    q = q.order('scheduled_at', { ascending: sortDir === 'asc' }).range((page - 1) * 25, page * 25 - 1)
-    const { data, error, count } = await q
+      .or('state.is.null,state.neq.deleted')
+    if (filter !== 'all') query = query.eq('type', filter)
+    if (sortSpec.foreignTable) {
+      query = query.order(sortSpec.col, { ascending: sortDir === 'asc', nullsFirst: false, foreignTable: sortSpec.foreignTable })
+    } else {
+      query = query.order(sortSpec.col, { ascending: sortDir === 'asc', nullsFirst: false })
+    }
+    query = query.range((page - 1) * 25, page * 25 - 1)
+    const { data, error, count } = await query
     if (error) showFlash(error.message)
     setRows(data || []); setTotal(count || 0); setLoading(false)
   }
@@ -46,7 +67,7 @@ export default function MeetingsCalls({ go }) {
       company_id: form.company_id, type: form.type || 'call', subject: form.subject.trim(),
       description: form.description || null, outcome: form.outcome || null, next_action: form.next_action || null,
       scheduled_at: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : new Date().toISOString(),
-      status: form.status || 'open', state: 'active', metadata: {},
+      status: statusForDb(form.status), state: 'active', metadata: {},
     }
     let { error } = await supabase.from('meetings_calls').insert(payload)
     if (error && /metadata|column/i.test(error.message)) {
@@ -78,7 +99,7 @@ export default function MeetingsCalls({ go }) {
       type: edit.type || 'call', subject: edit.subject.trim(), description: edit.description || null,
       outcome: edit.outcome || null, next_action: edit.next_action || null,
       scheduled_at: edit.scheduled_at ? new Date(edit.scheduled_at).toISOString() : null,
-      status: edit.status || 'open',
+      status: statusForDb(edit.status),
     }
     const { error } = await supabase.from('meetings_calls').update(payload).eq('id', edit.id)
     if (!error && (edit.next_action || '').trim()) {
@@ -101,7 +122,7 @@ export default function MeetingsCalls({ go }) {
     { key: 'type', label: 'Type', render: r => <Badge>{r.type}</Badge> },
     { key: 'subject', label: 'Subject', render: r => r.subject || '—' },
     { key: 'company', label: 'Company', render: r => r.companies?.name || '—' },
-    { key: 'status', label: 'Status', render: r => r.status || '—' },
+    { key: 'status', label: 'Status', render: r => (r.status === 'completed' ? 'done' : (r.status || '—')) },
     { key: 'outcome', label: 'Outcome', render: r => r.outcome || '—' },
     { key: 'next_action', label: 'Next action', render: r => r.next_action || '—' },
     { key: 'when', label: 'When', render: r => r.scheduled_at ? String(r.scheduled_at).slice(0, 16).replace('T', ' ') : '—' },

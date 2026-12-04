@@ -188,7 +188,8 @@ export default function CompanyDetail({ id, go, access }) {
     e.preventDefault()
     if (!canCreateActivity(access, company?.owner_id)) { alert('Only the Account Owner can log calls/meetings.'); return }
     setSaving(true)
-    const { error } = await supabase.from('meetings_calls').insert({ company_id: id, type: mForm.type || 'call', subject: mForm.subject, notes: mForm.description || null, outcome: mForm.outcome || null, next_action: mForm.next_action || null, scheduled_at: mForm.scheduled_at || null, status: mForm.status || 'open', created_by: access?.userId || null })
+    const meetStatus = (mForm.status === 'done' ? 'completed' : (mForm.status || 'open'))
+    const { error } = await supabase.from('meetings_calls').insert({ company_id: id, type: mForm.type || 'call', subject: mForm.subject, description: mForm.description || null, outcome: mForm.outcome || null, next_action: mForm.next_action || null, scheduled_at: mForm.scheduled_at || null, status: meetStatus, state: 'active' })
     if (!error && (mForm.next_action || '').trim()) {
       await supabase.from('tasks').insert({ company_id: id, title: (mForm.next_action || '').trim().slice(0, 200), description: 'Next action from ' + (mForm.type || 'call') + ': ' + (mForm.subject || ''), priority: 'medium', status: 'open', state: 'active', source: 'user', metadata: { origin: 'meeting_next_action' } })
     }
@@ -207,7 +208,8 @@ export default function CompanyDetail({ id, go, access }) {
   }
   async function saveEditMeeting(e) {
     e.preventDefault(); setSaving(true)
-    const { error } = await supabase.from('meetings_calls').update({ type: editMeeting.type, subject: editMeeting.subject, outcome: editMeeting.outcome || null, next_action: editMeeting.next_action || null, status: editMeeting.status, scheduled_at: editMeeting.scheduled_at || null }).eq('id', editMeeting.id)
+    const meetStatus = (editMeeting.status === 'done' ? 'completed' : (editMeeting.status || 'open'))
+    const { error } = await supabase.from('meetings_calls').update({ type: editMeeting.type, subject: editMeeting.subject, description: editMeeting.description || null, outcome: editMeeting.outcome || null, next_action: editMeeting.next_action || null, status: meetStatus, scheduled_at: editMeeting.scheduled_at || null }).eq('id', editMeeting.id)
     if (!error && (editMeeting.next_action || '').trim()) {
       await supabase.from('tasks').insert({ company_id: id, title: (editMeeting.next_action || '').trim().slice(0, 200), description: 'Next action from ' + (editMeeting.type || 'call') + ': ' + (editMeeting.subject || ''), priority: 'medium', status: 'open', state: 'active', source: 'user', metadata: { origin: 'meeting_next_action', meeting_id: editMeeting.id } })
     }

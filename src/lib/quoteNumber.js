@@ -27,12 +27,22 @@ export function companyInitials(legalName, shortName) {
  * Sequence counts ALL quotes for this company in the FY (any historical
  * initials variant still contributes to max), so we never re-issue 001.
  */
-export function nextQuoteNo(existingQuotes, { legalName, shortName } = {}) {
+export function nextQuoteNo(existingQuotes, opts = {}) {
+  // Guard against the old swapped call nextQuoteNo(companyId, quotesArray)
+  let quotes = existingQuotes
+  let legalName = opts.legalName
+  let shortName = opts.shortName
+  if (!Array.isArray(quotes) && Array.isArray(opts)) {
+    quotes = opts
+    legalName = undefined
+    shortName = undefined
+  }
+  if (!Array.isArray(quotes)) quotes = []
   const fy = indianFy()
   const cust = companyInitials(legalName, shortName)
   const prefix = `HB2B-${fy}-${cust}-`
   let max = 0
-  for (const q of existingQuotes || []) {
+  for (const q of quotes) {
     const raw = String(q.quotation_no || '').replace(/-V\d+$/i, '')
     // Accept any customer-code segment so older mismatches still increment the seq
     const m = raw.match(/^HB2B-(\d{4}-\d{2})-([A-Z0-9]+)-(\d+)$/i)

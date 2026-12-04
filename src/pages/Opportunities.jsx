@@ -159,6 +159,7 @@ export default function Opportunities({ go }) {
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState('created_at')
   const [sortDir, setSortDir] = useState('desc')
+  const [q, setQ] = useState('')
   const [showCreate, setShowCreate] = useState(false)
   const [selected, setSelected] = useState(null)
   const [openQuotes, setOpenQuotes] = useState(false)
@@ -170,7 +171,7 @@ export default function Opportunities({ go }) {
   const [copyBusy, setCopyBusy] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
 
-  useEffect(() => { load() }, [page, sortKey, sortDir, stageFilter, view])
+  useEffect(() => { load() }, [page, sortKey, sortDir, stageFilter, view, q])
 
   useEffect(() => {
     if (!showCreate || !form.company_id) { setCreateContacts([]); return }
@@ -198,30 +199,47 @@ export default function Opportunities({ go }) {
     setLoading(true)
     setErr('')
     try {
+      const SORT_MAP = {
+        name: { col: 'name' },
+        company: { col: 'name', foreignTable: 'companies' },
+        stage: { col: 'stage' },
+        value: { col: 'deal_size' },
+        close: { col: 'expected_close_date' },
+        created_at: { col: 'created_at' },
+      }
+      const sortSpec = SORT_MAP[sortKey] || SORT_MAP.created_at
+      const term = (q || '').trim().replace(/%/g, '')
       if (view === 'board') {
-        let q = supabase
+        let query = supabase
           .from('opportunities')
           .select('id, name, stage, deal_size, currency, expected_close_date, opportunity_code, requirement_description, pain_points, metadata, lost_reason, primary_contact_id, company_id, companies(name, legal_name, city)')
-          .neq('state', 'deleted')
+          .or('state.is.null,state.neq.deleted')
           .not('stage', 'in', '(won,lost)')
           .order('created_at', { ascending: false })
           .limit(200)
-        const { data, error } = await q
+        if (term) query = query.or(`name.ilike.%${term}%,requirement_description.ilike.%${term}%`)
+        const { data, error } = await query
         if (error) throw error
         setItems(data || [])
         setTotal((data || []).length)
       } else {
         const from = (page - 1) * PAGE_SIZE
         const to = from + PAGE_SIZE - 1
-        let q = supabase
+        let query = supabase
           .from('opportunities')
           .select('id, name, stage, deal_size, currency, expected_close_date, opportunity_code, requirement_description, pain_points, metadata, lost_reason, primary_contact_id, company_id, companies(name, legal_name, city)', { count: 'exact' })
-          .neq('state', 'deleted')
-        if (stageFilter === 'open') q = q.not('stage', 'in', '(won,lost)')
-        else if (stageFilter === 'closed') q = q.in('stage', ['won', 'lost'])
-        else if (stageFilter !== 'all') q = q.eq('stage', stageFilter)
-        q = q.order(sortKey || 'created_at', { ascending: sortDir === 'asc' }).range(from, to)
-        const { data, error, count } = await q
+          .or('state.is.null,state.neq.deleted')
+        if (stageFilter === 'open') query = query.not('stage', 'in', '(won,lost)')
+        else if (stageFilter === 'closed') query = query.in('stage', ['won', 'lost'])
+        else if (stageFilter !== 'all') query = query.eq('stage', stageFilter)
+        if (term) query = query.or(`name.ilike.%${term}%,requirement_description.ilike.%${term}%`)
+        if (sortSpec.foreignTable) {
+          query = query.order(sortSpec.col, { ascending: sortDir === 'asc', nullsFirst: false, foreignTable: sortSpec.foreignTable })
+        } else {
+          query = query.order(sortSpec.col, { ascending: sortDir === 'asc', nullsFirst: false })
+        }
+        query = query.range(from, to)
+        const { data, error, count } = await query
         if (error) throw error
         setItems(data || [])
         setTotal(count || 0)
@@ -235,6 +253,7 @@ export default function Opportunities({ go }) {
   }
 
   function onSort(key) {
+    setPage(1)
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
   }
@@ -373,6 +392,11 @@ export default function Opportunities({ go }) {
       {flash && <div className="notice" style={{ marginBottom: 12 }}>{flash}</div>}
       {err && <div className="notice" style={{ marginBottom: 12, background: '#fef2f2', color: '#991b1b' }}>{err}</div>}
 
+      {view === 'list' && (
+        <div style={{ marginBottom: 10 }}>
+          <input className="input" style={{ maxWidth: 320 }} placeholder="Search opportunity or requirement…" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />
+        </div>
+      )}
       {view === 'list' && (
         <FilterTabs
           value={stageFilter}

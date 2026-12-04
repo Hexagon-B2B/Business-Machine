@@ -107,10 +107,17 @@ export async function saveQuotation(opts) {
 
   const version = (quotes.reduce((m, q) => Math.max(m, Number(q.version) || 0), 0) || 0) + 1
   const baseNo = quotes.find(q => q.id === opts.supersedePreviousId)?.quotation_no || quotes[0]?.quotation_no
-  let quotation_no = baseNo
+  // Store the base number only (no -Vn). Version is appended by customerQuoteNo.
+  let quotation_no = baseNo ? String(baseNo).replace(/-V\d+$/i, '') : ''
   if (!quotation_no) {
     const companyQuotes = await loadCompanyQuotes(companyId)
-    quotation_no = await nextQuoteNo(companyId, companyQuotes)
+    let legalName = ''
+    let shortName = ''
+    if (companyId) {
+      const { data: co } = await supabase.from('companies').select('name, legal_name').eq('id', companyId).maybeSingle()
+      if (co) { legalName = co.legal_name || ''; shortName = co.name || '' }
+    }
+    quotation_no = nextQuoteNo(companyQuotes, { legalName, shortName })
   }
   const id = 'qt_' + Math.random().toString(36).slice(2, 12)
   const idMap = {}

@@ -95,7 +95,7 @@ export default function Companies({ go, access }) {
 
   async function load() {
     setLoading(true)
-    let query = supabase.from('companies').select('*', { count: 'exact' }).eq('state', 'active')
+    let query = supabase.from('companies').select('*', { count: 'exact' }).or('state.is.null,state.eq.active')
     if (!access?.isAdmin && access?.visibleIds) {
       if (!access.visibleIds.length) { setItems([]); setTotal(0); setLoading(false); return }
       query = query.in('id', access.visibleIds)
@@ -103,7 +103,7 @@ export default function Companies({ go, access }) {
     if (lifecycle !== 'all') query = query.eq('lifecycle_status', lifecycle)
     const t = (q || '').trim()
     if (t) query = query.or(`name.ilike.%${t}%,legal_name.ilike.%${t}%,city.ilike.%${t}%,industry.ilike.%${t}%`)
-    const SORT_DB = { name: 'name', city: 'city', industry: 'industry', lifecycle: 'lifecycle_status', research: 'research_status' }
+    const SORT_DB = { name: 'name', city: 'city', owner: 'owner_id', industry: 'industry', lifecycle: 'lifecycle_status', research: 'research_status' }
     const dbCol = SORT_DB[sortKey] || 'name'
     query = query.order(dbCol, { ascending: sortDir === 'asc' }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
     const { data, error, count } = await query

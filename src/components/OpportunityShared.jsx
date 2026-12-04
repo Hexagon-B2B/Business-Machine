@@ -96,9 +96,12 @@ export async function createOppWithOptionalTask(form, companyId) {
     await supabase.from('tasks').insert({
       company_id: companyId,
       title: form.next_action.trim(),
+      due_at: form.next_action_due,
       due_date: form.next_action_due,
       status: 'open',
       priority: 'medium',
+      state: 'active',
+      source: 'user',
       opportunity_id: data?.id || null,
     })
   }

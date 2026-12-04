@@ -37,9 +37,9 @@ export default function App() {
 
   useEffect(() => {
     if (!session) return
-    if (localStorage.getItem('hb2b_quote_nos_migrated_v2')) return
+    if (localStorage.getItem('hb2b_quote_nos_migrated_v3')) return
     migrateAllQuoteNumbers().then(r => {
-      if (r && (r.ok || r.updated > 0)) localStorage.setItem('hb2b_quote_nos_migrated_v2', '1')
+      if (r && (r.ok || r.updated > 0)) localStorage.setItem('hb2b_quote_nos_migrated_v3', '1')
       if (r && r.updated) console.info('Quote numbers migrated:', r.updated)
     }).catch(() => {})
   }, [session])

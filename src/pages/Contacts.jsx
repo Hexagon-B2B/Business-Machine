@@ -56,7 +56,7 @@ export default function Contacts({ go }) {
     let query = supabase
       .from('contacts')
       .select(`id, full_name, job_title, role, email, phone, phone_mobile_2, phone_landline, phone_extension, company_id, contact_status, metadata, ${companySelect}`, { count: 'exact' })
-      .neq('state', 'deleted')
+      .or('state.is.null,state.neq.deleted')
 
     if (statusFilter === 'active') {
       query = query.or('contact_status.is.null,contact_status.eq.active')
@@ -95,7 +95,7 @@ export default function Contacts({ go }) {
       let q2 = supabase
         .from('contacts')
         .select('id, full_name, job_title, role, email, phone, phone_mobile_2, phone_landline, phone_extension, company_id, contact_status, metadata, companies(id, name, lifecycle_status, city)', { count: 'exact' })
-        .neq('state', 'deleted')
+        .or('state.is.null,state.neq.deleted')
         .order('full_name', { ascending: true })
         .range(from, to)
       if (q.trim()) {
@@ -244,7 +244,7 @@ export default function Contacts({ go }) {
     let query = supabase
       .from('contacts')
       .select(`full_name, job_title, role, email, phone, phone_mobile_2, phone_landline, phone_extension, contact_status, metadata, ${companySelect}`)
-      .neq('state', 'deleted')
+      .or('state.is.null,state.neq.deleted')
       .order('full_name')
       .limit(10000)
 
@@ -266,7 +266,7 @@ export default function Contacts({ go }) {
       const res = await supabase
         .from('contacts')
         .select('full_name, job_title, role, email, phone, phone_mobile_2, phone_landline, phone_extension, contact_status, metadata, companies(name, lifecycle_status, city)')
-        .neq('state', 'deleted')
+        .or('state.is.null,state.neq.deleted')
         .order('full_name')
         .limit(10000)
       data = res.data || []

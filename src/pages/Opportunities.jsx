@@ -15,9 +15,8 @@ function stageTone(stage) {
 }
 
 function quoteTotal(o) {
-  const quotes = o?.metadata?.quotes
-  if (!Array.isArray(quotes) || !quotes.length) return null
-  const latest = [...quotes].sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0]
+  const latest = latestQuote(o)
+  if (!latest) return null
   const t = latest?.total_value ?? latest?.totals?.total_ex_tax ?? latest?.total_ex_tax
   return t != null && !Number.isNaN(Number(t)) ? Number(t) : null
 }
@@ -37,7 +36,9 @@ function formatInr(n) {
 function latestQuote(o) {
   const quotes = o?.metadata?.quotes
   if (!Array.isArray(quotes) || !quotes.length) return null
-  return [...quotes].sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0]
+  const active = quotes.filter(q => String(q.status || '') !== 'superseded')
+  const pool = active.length ? active : quotes
+  return [...pool].sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0]
 }
 
 function poNoForOpp(o) {

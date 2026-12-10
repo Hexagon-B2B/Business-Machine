@@ -57,7 +57,20 @@ export default function Dashboard({ go }) {
     const sixMonthsAgo = new Date()
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6)
     const cutoff = sixMonthsAgo.toISOString().slice(0, 10)
-    const { data: activeCos, count: activeCnt } = await supabase
+    const { data: wonRows } = await supabase
+      .from('opportunities')
+      .select('company_id, metadata, updated_at')
+      .eq('stage', 'won')
+      .neq('state', 'deleted')
+      .gte('updated_at', cutoff)
+    const billedOn = {}
+    for (const w of wonRows || []) {
+      if (!w.company_id) continue
+      const d = String(w.metadata?.invoice_date || w.updated_at || '').slice(0, 10)
+      if (d && d >= cutoff && (!billedOn[w.company_id] || d > billedOn[w.company_id])) billedOn[w.company_id] = d
+    }
+    const billedIds = Object.keys(billedOn)
+    let dormantQuery = supabase
       .from('companies')
       .select('id, name, lifecycle_status, last_billed_at, city, industry', { count: 'exact' })
       .neq('state', 'deleted')
@@ -65,8 +78,15 @@ export default function Dashboard({ go }) {
       .or('last_billed_at.is.null,last_billed_at.lt.' + cutoff)
       .order('last_billed_at', { ascending: true, nullsFirst: true })
       .limit(50)
+    if (billedIds.length) dormantQuery = dormantQuery.not('id', 'in', '(' + billedIds.join(',') + ')')
+    const { data: activeCos, count: activeCnt } = await dormantQuery
     setDormant(activeCos || [])
     setDormantCount(activeCnt || (activeCos || []).length)
+    if (billedIds.length) {
+      Promise.all(billedIds.slice(0, 40).map(id =>
+        supabase.from('companies').update({ last_billed_at: billedOn[id] }).eq('id', id).or('last_billed_at.is.null,last_billed_at.lt.' + cutoff)
+      )).catch(() => {})
+    }
     setLoading(false)
   }
 
@@ -303,73 +323,44 @@ export default function Dashboard({ go }) {
         ))}
       </div>
 
-      {/* Dormant alert — only when relevant, not mixed into KPIs */}
       {dormantCount > 0 && (
-        <div
-          className="card"
-          style={{
-            marginBottom: 14,
-            padding: '10px 14px',
-            borderColor: '#fcd34d',
-            background: '#fffbeb',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#92400e' }}>
-              {dormantCount.toLocaleString()} active compan{dormantCount === 1 ? 'y' : 'ies'} not billed in 6 months
-            </div>
-            <div style={{ fontSize: 12, color: '#78716c', marginTop: 2 }}>
-              Review lifecycle or update last billed date.
+        <div className="card" style={{ marginBottom: 14, padding: 12, borderColor: '#fcd34d', background: '#fffbeb' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: '#92400e' }}>
+                {dormantCount.toLocaleString()} active {dormantCount === 1 ? 'company' : 'companies'} not billed in 6 months
+              </div>
+              <div style={{ fontSize: 12, color: '#78716c', marginTop: 2 }}>Tap a company. Red = never billed. Amber = billed, but over 6 months.</div>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn"
-            style={{ fontSize: 12, padding: '5px 12px', minHeight: 0, flexShrink: 0, borderColor: '#f59e0b', color: '#92400e' }}
-            onClick={() => setShowDormant(s => !s)}
-          >
-            {showDormant ? 'Hide list' : 'View list'}
-          </button>
-        </div>
-      )}
-
-      {showDormant && dormantCount > 0 && (
-        <div className="card" style={{ marginBottom: 14, padding: 14, borderColor: '#fcd34d', background: '#fffbeb' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
-            <h2 style={{ ...sectionTitle, color: '#92400e' }}>Active — not billed in 6 months</h2>
-            <button type="button" className="btn" style={{ fontSize: 11, padding: '3px 9px', minHeight: 0 }} onClick={() => setShowDormant(false)}>Close</button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {dormant.map((co, i) => {
+              const never = !co.last_billed_at
+              return (
+                <button
+                  key={co.id}
+                  type="button"
+                  onClick={() => go('company', co.id)}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                    width: '100%', textAlign: 'left', minHeight: 48, padding: '8px 12px',
+                    border: '1px solid #fde68a', borderRadius: 10, cursor: 'pointer',
+                    background: i % 2 ? '#fff' : '#fffbeb',
+                    borderLeft: '4px solid ' + (never ? '#dc2626' : '#d97706'),
+                  }}
+                >
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontWeight: 700, fontSize: 14, color: '#0f172a' }}>{co.name}</span>
+                    <span style={{ display: 'block', fontSize: 12, color: '#64748b' }}>{[co.city, co.industry].filter(Boolean).join(' · ') || '—'}</span>
+                  </span>
+                  <span style={{
+                    flexShrink: 0, fontSize: 11, fontWeight: 800, padding: '4px 8px', borderRadius: 999,
+                    background: never ? '#fee2e2' : '#ffedd5', color: never ? '#991b1b' : '#9a3412',
+                  }}>{never ? 'Never' : new Date(co.last_billed_at).toLocaleDateString()}</span>
+                </button>
+              )
+            })}
           </div>
-          {dormant.length === 0 ? (
-            <div style={{ padding: 10, color: '#64748b', fontSize: 13 }}>None in this sample.</div>
-          ) : (
-            <div className="table-wrap" style={{ maxHeight: 260 }}>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Company</th>
-                    <th>City</th>
-                    <th>Industry</th>
-                    <th>Last billed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dormant.map(co => (
-                    <tr key={co.id} style={{ cursor: 'pointer' }} onClick={() => go('company', co.id)}>
-                      <td style={{ fontWeight: 600, color: '#2563eb' }}>{co.name}</td>
-                      <td>{co.city || '—'}</td>
-                      <td>{co.industry || '—'}</td>
-                      <td>{co.last_billed_at ? new Date(co.last_billed_at).toLocaleDateString() : 'Never'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       )}
 
@@ -440,7 +431,7 @@ export default function Dashboard({ go }) {
           .dash-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
           .dash-queues { grid-template-columns: 1fr !important; }
         }
-        @media (max-width: 520px) {
+        @media (max-width: 700px) {
           .dash-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
         }
       `}</style>

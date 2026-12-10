@@ -4,6 +4,7 @@ export {
   lineTransferTotal, childUpgrades, groupRollup, quoteGroups,
   lineCustomerTotal, quoteCustomerTotal, quoteTransferTotal, quoteMargin,
   customerQuoteNo, nextQuoteNo, companyInitials, indianFy,
+  itemIdentity, latestActiveQuote, removedItemsFromQuotes,
 } from './quotationMath'
 
 export {

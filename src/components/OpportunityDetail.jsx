@@ -3,6 +3,7 @@ import { supabase } from '../supabase'
 import { OPP_STAGES, oppStageLabel, normalizeOppStage } from '../constants'
 import { Field, Actions, Badge } from '../ui'
 import QuotationPanel from './QuotationPanel'
+import { latestActiveQuote, removedItemsFromQuotes, quoteCustomerTotal } from '../lib/quotations'
 
 export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved, goCompany, onBack }) {
   const close = onClose || onBack
@@ -16,9 +17,21 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     transport_cost: '', other_cost: '', notes: '', lines: {},
   })
   const [dispatchBusy, setDispatchBusy] = useState(false)
+  const [liveQuotes, setLiveQuotes] = useState([])
+  const [reinstateBusy, setReinstateBusy] = useState(false)
+
+  async function refreshQuotes() {
+    if (!opportunity?.id) { setLiveQuotes([]); return }
+    const { data } = await supabase.from('opportunities').select('id, metadata, deal_size').eq('id', opportunity.id).maybeSingle()
+    const quotes = Array.isArray(data?.metadata?.quotes) ? data.metadata.quotes : []
+    setLiveQuotes(quotes)
+    if (data) {
+      setRow(r => r ? { ...r, metadata: { ...(r.metadata || {}), ...(data.metadata || {}), quotes }, deal_size: data.deal_size ?? r.deal_size } : r)
+    }
+  }
 
   useEffect(() => {
-    if (!opportunity) { setRow(null); return }
+    if (!opportunity) { setRow(null); setLiveQuotes([]); return }
     setRow({
       ...opportunity,
       stage: normalizeOppStage(opportunity.stage) || opportunity.stage,
@@ -35,6 +48,8 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       invoice_date: opportunity.metadata?.invoice_date || opportunity.invoice_date || '',
     })
   }, [opportunity?.id])
+
+  useEffect(() => { refreshQuotes() }, [opportunity?.id])
 
   useEffect(() => {
     const companyId = opportunity?.company_id
@@ -110,24 +125,76 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     if (onSaved) onSaved()
   }
 
+  function quotesForOrder() {
+    return liveQuotes.length ? liveQuotes : (row?.metadata?.quotes || [])
+  }
+
   function productLinesForDispatch() {
-    const quotes = row?.metadata?.quotes
-    if (!Array.isArray(quotes) || !quotes.length) return []
-    const latest = [...quotes].sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0]
-    const items = (latest?.quotation_items || []).filter(it => (it.line_type || 'product') === 'product')
-    const used = {}
+    const latest = latestActiveQuote(quotesForOrder())
+    if (!latest) return []
+    const items = (latest.quotation_items || []).filter(it => (it.line_type || 'product') === 'product')
+    const usedById = {}
+    const usedByName = {}
     for (const d of (row.metadata?.dispatches || [])) {
       for (const ln of (d.lines || [])) {
+        const qty = Number(ln.qty) || 0
         const id = String(ln.item_id || '')
-        if (!id) continue
-        used[id] = (used[id] || 0) + (Number(ln.qty) || 0)
+        if (id) usedById[id] = (usedById[id] || 0) + qty
+        const name = String(ln.product_name || '').trim().toLowerCase()
+        if (name) usedByName[name] = (usedByName[name] || 0) + qty
       }
     }
     return items.map(it => {
       const total = Number(it.quantity) || 1
-      const remaining = Math.max(0, total - (used[String(it.id)] || 0))
+      const name = String(it.product_name || '').trim().toLowerCase()
+      const used = usedById[String(it.id)] || (name ? usedByName[name] : 0) || 0
+      const remaining = Math.max(0, total - used)
       return { id: String(it.id), product_name: it.product_name || 'Item', brand: it.brand || '', total, remaining }
     })
+  }
+
+  async function reinstateItem(item) {
+    if (!row?.id || reinstateBusy || !item) return
+    setReinstateBusy(true)
+    const { data: opp, error: loadErr } = await supabase.from('opportunities').select('id, metadata').eq('id', row.id).single()
+    if (loadErr || !opp) { setReinstateBusy(false); setFlash(loadErr?.message || 'Could not load opportunity'); return }
+    const meta = { ...(opp.metadata || {}) }
+    const quotes = Array.isArray(meta.quotes) ? meta.quotes.slice() : []
+    const latest = latestActiveQuote(quotes)
+    if (!latest) { setReinstateBusy(false); setFlash('No quotation to reinstate into.'); return }
+    const items = [...(latest.quotation_items || [])]
+    const newId = 'li_' + Math.random().toString(36).slice(2, 10)
+    const restored = { ...item, id: newId, parent_id: null }
+    delete restored._identity
+    delete restored._from_quote
+    delete restored._from_version
+    delete restored._from_quote_id
+    items.push(restored)
+    // Also reinstate upgrades that belonged to this product on the source quote
+    const source = quotes.find(q => q.id === item._from_quote_id)
+    if (source && (item.line_type || 'product') === 'product') {
+      const idMap = { [item.id]: newId }
+      for (const up of (source.quotation_items || [])) {
+        if (up.line_type !== 'upgrade' || String(up.parent_id) !== String(item.id)) continue
+        const upId = 'li_' + Math.random().toString(36).slice(2, 10)
+        idMap[up.id] = upId
+        const copy = { ...up, id: upId, parent_id: newId }
+        delete copy._identity; delete copy._from_quote; delete copy._from_version; delete copy._from_quote_id
+        items.push(copy)
+      }
+    }
+    const total = quoteCustomerTotal(items)
+    const updatedQuotes = quotes.map(q => q.id === latest.id
+      ? { ...q, quotation_items: items, total_value: total, updated_at: new Date().toISOString() }
+      : q)
+    meta.quotes = updatedQuotes
+    const { error } = await supabase.from('opportunities').update({ metadata: meta, deal_size: total }).eq('id', row.id)
+    setReinstateBusy(false)
+    if (error) { setFlash(error.message); return }
+    setRow(r => ({ ...r, metadata: meta, deal_size: total }))
+    setLiveQuotes(updatedQuotes)
+    setFlash('Item reinstated into the latest quote. Totals updated.')
+    if (onSaved) onSaved()
   }
 
   async function addDispatch(e) {
@@ -301,13 +368,58 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
         <Actions saving={saving} onCancel={close} label="Save deal details" />
       </form>
 
+      {(() => {
+        const quotes = quotesForOrder()
+        const latest = latestActiveQuote(quotes)
+        const removed = removedItemsFromQuotes(quotes)
+        const active = (latest?.quotation_items || []).filter(it => (it.line_type || 'product') === 'product' || it.line_type === 'upgrade' || it.line_type === 'charge')
+        return (
+          <div style={{ marginTop: 16, padding: 14, border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff' }}>
+            <div style={{ fontWeight: 800, marginBottom: 4 }}>Order lines (latest quote{latest ? ` v${latest.version || 1}` : ''})</div>
+            <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>
+              PO, invoice and dispatch use only these lines and quantities from the latest quote. Removed lines are kept below and are not in the total.
+            </div>
+            {!active.length ? (
+              <div style={{ fontSize: 12, color: '#94a3b8' }}>No active lines yet.</div>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginBottom: 8 }}>
+                <thead><tr><th style={{ textAlign: 'left', padding: 4 }}>Item</th><th style={{ textAlign: 'left', padding: 4 }}>Type</th><th style={{ textAlign: 'right', padding: 4 }}>Qty</th></tr></thead>
+                <tbody>
+                  {active.map(it => (
+                    <tr key={it.id}>
+                      <td style={{ padding: 4 }}>{[it.brand, it.product_name].filter(Boolean).join(' · ') || 'Item'}</td>
+                      <td style={{ padding: 4, color: '#64748b' }}>{it.line_type || 'product'}</td>
+                      <td style={{ padding: 4, textAlign: 'right', fontWeight: 700 }}>{it.quantity ?? 1}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {removed.length > 0 && (
+              <div style={{ marginTop: 12, padding: 10, background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#64748b', marginBottom: 6 }}>Removed items — not in total, PO, invoice or dispatch</div>
+                {removed.map(it => (
+                  <div key={it._identity || it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: 12 }}>
+                      <span style={{ textDecoration: 'line-through', color: '#64748b' }}>{[it.brand, it.product_name].filter(Boolean).join(' · ') || 'Item'}</span>
+                      <span style={{ marginLeft: 8, color: '#94a3b8' }}>qty {it.quantity ?? 1} · from v{it._from_version || 1}</span>
+                    </div>
+                    <button type="button" className="btn" style={{ fontSize: 12 }} disabled={reinstateBusy} onClick={() => reinstateItem(it)}>Reinstate</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })()}
+
       {(stage === 'approved' || stage === 'won') && (
         <div style={{ marginTop: 16, padding: 14, border: '1px solid #bbf7d0', borderRadius: 10, background: '#f0fdf4' }}>
           <div style={{ fontWeight: 800, marginBottom: 4 }}>
             {stage === 'approved' ? 'Dispatch on DC (Approved)' : 'Dispatch on Invoice (Won)'}
           </div>
           <div style={{ fontSize: 12, color: '#166534', marginBottom: 10 }}>
-            Split multi-line quotations across sites or staggered invoices. Enter qty per product. Remaining qty is tracked automatically.
+            Quantities are from the latest quote only. Removed items are excluded. Enter qty per product; remaining is tracked.
           </div>
           {productLinesForDispatch().length === 0 ? (
             <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>No quotation product lines yet — add a quote first.</div>
@@ -371,6 +483,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
         <div style={{ marginTop: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 10 }}>2. Quotations</div>
           <QuotationPanel
+            onQuotesChange={(list) => { setLiveQuotes(list || []); refreshQuotes() }}
             opportunity={{
               ...row,
               _contacts: contactOptions,

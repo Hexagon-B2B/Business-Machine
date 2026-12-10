@@ -89,7 +89,8 @@ select.input { appearance: auto; }
 }
 .table th:hover { color: #0f172a; }
 .table td { padding: 3px 8px; border-bottom: 1px solid #f1f5f9; font-size: 13px; vertical-align: middle; line-height: 1.2; white-space: nowrap; }
-.table tr:hover td { background: #f8fafc; }
+.table tbody tr:nth-child(even) td { background: #f8fafc; }
+.table tr:hover td { background: #eef2ff; }
 .table .btn {
   min-height: 0;
   height: auto;
@@ -320,4 +321,20 @@ select.input { appearance: auto; }
     -webkit-overflow-scrolling: touch;
   }
   .table { min-width: 720px; }
+}
+
+
+@media (max-width: 700px) {
+  .page-head {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    background: rgba(238, 242, 247, 0.96);
+    padding: 8px 0;
+    margin-bottom: 10px;
+  }
+  .page-head h1 { font-size: 18px !important; }
+  .toolbar { gap: 6px; }
+  .toolbar .btn, .page-head .btn { min-height: 44px; }
+  .card { border-radius: 12px; }
 }

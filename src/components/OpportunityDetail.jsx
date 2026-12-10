@@ -227,8 +227,8 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       id: 'dsp_' + Math.random().toString(36).slice(2, 10),
       label: dispatchForm.label.trim(),
       location: (dispatchForm.location || '').trim(),
-      dc_no: stage === 'approved' ? (dispatchForm.dc_no || '').trim() : '',
-      dc_date: stage === 'approved' ? (dispatchForm.dc_date || null) : null,
+      dc_no: (dispatchForm.dc_no || '').trim(),
+      dc_date: dispatchForm.dc_date || null,
       invoice_no: stage === 'won' ? (dispatchForm.invoice_no || '').trim() : '',
       invoice_date: stage === 'won' ? (dispatchForm.invoice_date || null) : null,
       dispatched_date: dispatchForm.dispatched_date || null,
@@ -245,6 +245,19 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     setRow(r => ({ ...r, metadata: meta }))
     setDispatchForm({ label: '', location: '', invoice_no: '', invoice_date: '', dc_no: '', dc_date: '', dispatched_date: '', transport_cost: '', other_cost: '', notes: '', lines: {} })
     setFlash('Dispatch saved')
+    if (onSaved) onSaved()
+  }
+
+  async function saveDispatchInvoice(id, invoice_no, invoice_date) {
+    if (!row?.id) return
+    const list = (row.metadata?.dispatches || []).map(d => d.id === id
+      ? { ...d, invoice_no: (invoice_no || '').trim(), invoice_date: invoice_date || null }
+      : d)
+    const meta = { ...(row.metadata || {}), dispatches: list }
+    const { error } = await supabase.from('opportunities').update({ metadata: meta }).eq('id', row.id)
+    if (error) { setFlash(error.message); return }
+    setRow(r => ({ ...r, metadata: meta }))
+    setFlash('Invoice saved on this dispatch')
     if (onSaved) onSaved()
   }
 
@@ -450,7 +463,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
           <div style={{ fontSize: 12, color: '#166534', marginBottom: 10 }}>
             {stage === 'approved'
               ? 'Goods go out on a Delivery Challan. Enter the DC number and date. Invoice is asked only when the stage is Won.'
-              : 'Invoice this dispatch. Enter the invoice number and date.'}
+              : 'Won means invoiced. If a DC was entered on Approved, add the invoice on that dispatch below. If you came here directly, add a dispatch with the invoice.'}
             {' '}Quantities are from the latest quote only.
           </div>
           {productLinesForDispatch().length === 0 ? (
@@ -481,9 +494,10 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 13 }}>{d.label}{d.location ? <span style={{ fontWeight: 500, color: '#475569' }}> · {d.location}</span> : null}</div>
                       <div style={{ fontSize: 12, color: '#475569', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
-                        {d.dc_no ? <span>DC {d.dc_no}</span> : (d.invoice_no ? <span>Invoice {d.invoice_no}</span> : <span>{stage === 'approved' ? 'No DC #' : 'No invoice #'}</span>)}
+                        {d.dc_no ? <span>DC {d.dc_no}</span> : <span>{stage === 'approved' ? 'No DC #' : ''}</span>}
                         {d.dc_date ? <span>DC date {String(d.dc_date).slice(0, 10)}</span> : null}
-                        {d.invoice_date && !d.dc_date ? <span>Invoice date {String(d.invoice_date).slice(0, 10)}</span> : null}
+                        {d.invoice_no ? <span>Invoice {d.invoice_no}</span> : (stage === 'won' && !d.dc_no ? <span>No invoice #</span> : null)}
+                        {d.invoice_date ? <span>Invoice date {String(d.invoice_date).slice(0, 10)}</span> : null}
                         {d.dispatched_date ? <span>Dispatched {String(d.dispatched_date).slice(0, 10)}</span> : null}
                       </div>
                       <div style={{ fontSize: 12, marginTop: 6 }}>{(d.lines || []).map(ln => `${ln.product_name || 'Item'} × ${ln.qty}`).join(' · ') || 'No product lines'}</div>
@@ -492,6 +506,21 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                         <span>Other cost: {d.other_cost != null && d.other_cost !== '' ? '₹' + Number(d.other_cost).toLocaleString('en-IN') : '—'}</span>
                       </div>
                       {d.notes ? <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Notes: {d.notes}</div> : null}
+                      {stage === 'won' && (
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'end' }}>
+                          <Field label="Invoice no">
+                            <input className="input" defaultValue={d.invoice_no || ''} id={'invno_' + d.id} />
+                          </Field>
+                          <Field label="Invoice date">
+                            <input className="input" type="date" defaultValue={String(d.invoice_date || '').slice(0, 10)} id={'invdt_' + d.id} />
+                          </Field>
+                          <button type="button" className="btn primary" style={{ fontSize: 12, minHeight: 36 }} onClick={() => {
+                            const no = document.getElementById('invno_' + d.id)?.value || ''
+                            const dt = document.getElementById('invdt_' + d.id)?.value || ''
+                            saveDispatchInvoice(d.id, no, dt)
+                          }}>Save invoice</button>
+                        </div>
+                      )}
                     </div>
                     <button type="button" className="btn" style={{ fontSize: 12, color: '#991b1b', flexShrink: 0 }} onClick={() => removeDispatch(d.id)}>Remove</button>
                   </div>
@@ -513,6 +542,8 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                 <>
                   <Field label="Invoice no"><input className="input" value={dispatchForm.invoice_no} onChange={e => setDispatchForm(f => ({ ...f, invoice_no: e.target.value }))} /></Field>
                   <Field label="Invoice date"><input className="input" type="date" value={dispatchForm.invoice_date || ''} onChange={e => setDispatchForm(f => ({ ...f, invoice_date: e.target.value }))} /></Field>
+                  <Field label="Delivery challan no (optional)"><input className="input" value={dispatchForm.dc_no || ''} placeholder="Only if a DC was used" onChange={e => setDispatchForm(f => ({ ...f, dc_no: e.target.value }))} /></Field>
+                  <Field label="DC date (optional)"><input className="input" type="date" value={dispatchForm.dc_date || ''} onChange={e => setDispatchForm(f => ({ ...f, dc_date: e.target.value }))} /></Field>
                 </>
               )}
               <Field label="Dispatched date"><input className="input" type="date" value={dispatchForm.dispatched_date || ''} onChange={e => setDispatchForm(f => ({ ...f, dispatched_date: e.target.value }))} /></Field>

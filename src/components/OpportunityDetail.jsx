@@ -127,6 +127,10 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     }
     setSaving(false)
     if (error) { setFlash(error.message); return }
+    if (stageNorm === 'won' && row.company_id) {
+      const billed = String(meta.invoice_date || new Date().toISOString()).slice(0, 10)
+      await supabase.from('companies').update({ last_billed_at: billed }).eq('id', row.company_id)
+    }
     setFlash('Saved')
     if (onSaved) onSaved()
   }

@@ -160,6 +160,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
   }
 
   async function reinstateItem(item) {
+    if (stage === 'won') { setFlash('Reinstate is locked — opportunity is Won.'); return }
     if (!row?.id || reinstateBusy || !item) return
     setReinstateBusy(true)
     const { data: opp, error: loadErr } = await supabase.from('opportunities').select('id, metadata').eq('id', row.id).single()
@@ -415,13 +416,18 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
             {removed.length > 0 && (
               <div style={{ marginTop: 12, padding: 10, background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 8 }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#64748b', marginBottom: 6 }}>Removed items — not in total, PO, invoice or dispatch</div>
+                {stage === 'won' && <div style={{ fontSize: 12, color: '#b45309', marginBottom: 6 }}>Reinstate is locked — opportunity is Won.</div>}
                 {removed.map(it => (
                   <div key={it._identity || it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #e2e8f0' }}>
                     <div style={{ fontSize: 12 }}>
                       <span style={{ textDecoration: 'line-through', color: '#64748b' }}>{[it.brand, it.product_name].filter(Boolean).join(' · ') || 'Item'}</span>
                       <span style={{ marginLeft: 8, color: '#94a3b8' }}>qty {it.quantity ?? 1} · from v{it._from_version || 1}</span>
                     </div>
-                    <button type="button" className="btn" style={{ fontSize: 12 }} disabled={reinstateBusy} onClick={() => reinstateItem(it)}>Reinstate</button>
+                    {stage === 'won' ? (
+                      <span style={{ fontSize: 11, color: '#94a3b8' }}>Locked</span>
+                    ) : (
+                      <button type="button" className="btn" style={{ fontSize: 12 }} disabled={reinstateBusy} onClick={() => reinstateItem(it)} title="Adds this line back as a new line on the latest quote. Does not overwrite existing lines.">Reinstate</button>
+                    )}
                   </div>
                 ))}
               </div>

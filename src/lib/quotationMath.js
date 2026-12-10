@@ -186,3 +186,54 @@ export function normalizeItem(it) {
     optionality: it.optionality === 'optional' ? 'optional' : 'mandatory',
   }
 }
+
+
+/** Identity for matching a line across quote versions (ids change on revise). */
+export function itemIdentity(it) {
+  if (!it) return ''
+  return [
+    String(it.line_type || 'product').toLowerCase(),
+    String(it.product_name || '').trim().toLowerCase(),
+    String(it.brand || '').trim().toLowerCase(),
+    String(it.model_part_no || '').trim().toLowerCase(),
+  ].join('|')
+}
+
+/** Latest quote that is not superseded. Falls back to highest version. */
+export function latestActiveQuote(quotes) {
+  const list = Array.isArray(quotes) ? quotes.filter(Boolean) : []
+  if (!list.length) return null
+  const active = list.filter(q => String(q.status || '') !== 'superseded')
+  const pool = active.length ? active : list
+  return [...pool].sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0]
+}
+
+/**
+ * Lines removed in a later revision: present on an earlier quote, absent from the latest.
+ * Not included in totals, PO, invoice or dispatch until reinstated.
+ */
+export function removedItemsFromQuotes(quotes) {
+  const latest = latestActiveQuote(quotes)
+  if (!latest) return []
+  const latestKeys = new Set((latest.quotation_items || []).map(itemIdentity).filter(Boolean))
+  const seen = new Set()
+  const removed = []
+  const earlier = (quotes || []).filter(q => q && q.id !== latest.id)
+  earlier.sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))
+  for (const q of earlier) {
+    for (const it of (q.quotation_items || [])) {
+      const key = itemIdentity(it)
+      if (!key || key.endsWith('|||') && !String(it.product_name || '').trim()) continue
+      if (latestKeys.has(key) || seen.has(key)) continue
+      seen.add(key)
+      removed.push({
+        ...it,
+        _identity: key,
+        _from_quote: q.quotation_no || '',
+        _from_version: q.version || 1,
+        _from_quote_id: q.id,
+      })
+    }
+  }
+  return removed
+}

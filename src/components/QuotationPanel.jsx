@@ -17,7 +17,7 @@ function blankForm() {
   }
 }
 
-export default function QuotationPanel({ opportunity, onTotalChange }) {
+export default function QuotationPanel({ opportunity, onTotalChange, onQuotesChange }) {
   const [quotes, setQuotes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -65,7 +65,9 @@ export default function QuotationPanel({ opportunity, onTotalChange }) {
     const { quotes: q, error: err } = await loadQuotesForOpp(opportunity.id)
     setLoading(false)
     if (err) setError(err.message || 'Could not load quotes')
-    setQuotes(q || [])
+    const list = q || []
+    setQuotes(list)
+    if (onQuotesChange) onQuotesChange(list)
   }
 
   function startCreate() {

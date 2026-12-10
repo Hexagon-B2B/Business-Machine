@@ -78,15 +78,48 @@ function numOrBlank(v) {
   return Number.isNaN(n) ? '' : n
 }
 
+function wonRow(cells) {
+  return cells.map(c => {
+    const v = c == null ? '' : String(c)
+    return v.includes('\t') || v.includes('\n') ? '"' + v.replace(/"/g, '""') + '"' : v
+  }).join('\t')
+}
+
 function buildWonInvoicesTsv(opps) {
-  const header = ['PO No', 'Invoice No', 'Invoice date', 'Item Description', 'Transfer price per unit', 'Customer price', 'Qty', 'Vendor Name']
+  const header = ['Sl No', 'Invoice date', 'Invoice No', 'PO No', 'Product Description', 'Unit rate to customer', 'Total (Before Tax)', 'Vendor Name', 'Transfer price per unit', 'Quantity', 'Transportation cost', 'Other Cost', 'Notes']
   const lines = [header.join('\t')]
+  let sl = 0
 
   for (const o of opps || []) {
     const po = poNoForOpp(o)
     const meta = o?.metadata || {}
     const dispatches = Array.isArray(meta.dispatches) ? meta.dispatches : []
     const map = quoteItemMap(o)
+    const oppInvoices = (Array.isArray(meta.invoices) && meta.invoices.length)
+      ? meta.invoices
+      : (meta.invoice_no ? [{ invoice_no: meta.invoice_no, invoice_date: meta.invoice_date || '' }] : [])
+
+    function pushLine({ invDate, invNo, desc, unit, qty, vendor, tp, transport, other, notes }) {
+      sl += 1
+      const qn = Number(qty) || 0
+      const rate = unit === '' || unit == null || Number.isNaN(Number(unit)) ? '' : Number(unit)
+      const total = rate === '' ? '' : Math.round(rate * qn * 100) / 100
+      lines.push(wonRow([
+        sl,
+        invDate || '',
+        invNo || '',
+        po,
+        desc || '',
+        numOrBlank(rate),
+        numOrBlank(total),
+        vendor || '',
+        numOrBlank(tp),
+        Number.isNaN(qn) ? '' : qn,
+        transport === '' || transport == null ? '' : numOrBlank(transport),
+        other === '' || other == null ? '' : numOrBlank(other),
+        notes || '',
+      ]))
+    }
 
     if (dispatches.length) {
       let any = false
@@ -94,62 +127,70 @@ function buildWonInvoicesTsv(opps) {
         const invNo = String(d.invoice_no || meta.invoice_no || '').trim()
         const invDate = d.invoice_date ? String(d.invoice_date).slice(0, 10) : (meta.invoice_date ? String(meta.invoice_date).slice(0, 10) : '')
         const dLines = Array.isArray(d.lines) ? d.lines : []
+        const transport = d.transport_cost != null && d.transport_cost !== '' ? Number(d.transport_cost) : ''
+        const other = d.other_cost != null && d.other_cost !== '' ? Number(d.other_cost) : ''
+        const notes = (d.notes || '').trim()
         if (!dLines.length) {
-          lines.push([po, invNo, invDate, (d.label || 'Dispatch') + ' (no lines)', '', '', '', ''].join('\t'))
+          pushLine({ invDate, invNo, desc: (d.label || 'Dispatch') + ' (no lines)', unit: '', qty: '', vendor: '', tp: '', transport, other, notes })
           any = true
           continue
         }
-        for (const ln of dLines) {
+        dLines.forEach((ln, idx) => {
           const it = resolveQuoteItem(map, ln)
           const desc = it ? itemDescription(it) : (ln.product_name || 'Item')
           const tp = it ? (it.transfer_price ?? it.cost_price) : ''
           const cp = it ? (it.customer_price ?? it.unit_price) : ''
           const qty = ln.qty != null && ln.qty !== '' ? Number(ln.qty) : (it?.quantity ?? 1)
-          lines.push([
-            po,
-            invNo,
-            invDate,
-            desc,
-            numOrBlank(tp),
-            numOrBlank(cp),
-            Number.isNaN(Number(qty)) ? 1 : Number(qty),
-            it ? String(it.vendor || '').trim() : '',
-          ].join('\t'))
+          // Costs and notes on the first line of each dispatch so Excel totals are not doubled
+          pushLine({
+            invDate, invNo, desc, unit: cp, qty,
+            vendor: it ? String(it.vendor || '').trim() : '',
+            tp,
+            transport: idx === 0 ? transport : '',
+            other: idx === 0 ? other : '',
+            notes: idx === 0 ? notes : '',
+          })
           any = true
-        }
+        })
       }
       if (any) continue
     }
 
-    const invNo = String(meta.invoice_no || '').trim()
-    const invDate = meta.invoice_date ? String(meta.invoice_date).slice(0, 10) : ''
     const q = latestQuote(o)
     const items = (q?.quotation_items || []).filter(it => {
       const t = it.line_type || 'product'
       return t === 'product' || t === 'upgrade' || t === 'charge'
     })
+    const inv = oppInvoices[0] || {}
+    const invNo = String(inv.invoice_no || meta.invoice_no || '').trim()
+    const invDate = inv.invoice_date ? String(inv.invoice_date).slice(0, 10) : (meta.invoice_date ? String(meta.invoice_date).slice(0, 10) : '')
     if (!items.length) {
-      lines.push([po, invNo, invDate, (o.name || 'Won opportunity') + ' (no quote lines)', '', '', '', ''].join('\t'))
+      pushLine({ invDate, invNo, desc: (o.name || 'Won opportunity') + ' (no quote lines)', unit: '', qty: '', vendor: '', tp: '', transport: '', other: '', notes: '' })
       continue
     }
     for (const it of items) {
       const tp = it.transfer_price ?? it.cost_price
       const cp = it.customer_price ?? it.unit_price
       const qty = it.quantity != null && it.quantity !== '' ? Number(it.quantity) : 1
-      lines.push([
-        po,
-        invNo,
-        invDate,
-        itemDescription(it),
-        numOrBlank(tp),
-        numOrBlank(cp),
-        Number.isNaN(qty) ? 1 : qty,
-        String(it.vendor || '').trim(),
-      ].join('\t'))
+      pushLine({
+        invDate, invNo, desc: itemDescription(it), unit: cp, qty,
+        vendor: String(it.vendor || '').trim(), tp,
+        transport: '', other: '', notes: '',
+      })
+    }
+    // Extra opportunity invoices (no dispatch) listed so none are lost
+    for (const extra of oppInvoices.slice(1)) {
+      pushLine({
+        invDate: extra.invoice_date ? String(extra.invoice_date).slice(0, 10) : '',
+        invNo: String(extra.invoice_no || '').trim(),
+        desc: 'Additional invoice (same PO)',
+        unit: '', qty: '', vendor: '', tp: '', transport: '', other: '', notes: '',
+      })
     }
   }
   return lines.join('\n')
 }
+
 
 export default function Opportunities({ go }) {
   const [items, setItems] = useState([])

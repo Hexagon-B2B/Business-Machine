@@ -18,6 +18,7 @@ function blankForm() {
 }
 
 export default function QuotationPanel({ opportunity, onTotalChange, onQuotesChange }) {
+  const quoteLocked = String(opportunity?.stage || '').toLowerCase() === 'won'
   const [quotes, setQuotes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -76,6 +77,7 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
   }
 
   function startRevise(q) {
+    if (quoteLocked) { setError('Quote is locked — opportunity is Won. Revise is disabled.'); return }
     if (!q) { setError('No quotation to revise.'); return }
     setBaseQuote(q); setMode('revise'); setError(''); setOk('')
     setForm({
@@ -100,6 +102,7 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
   }
 
   function startHeaderAction() {
+    if (quoteLocked) { setError('Quote is locked — opportunity is Won. Revise is disabled.'); return }
     const latest = quotes[0]
     if (!latest) startCreate()
     else if ((latest.status || 'draft') === 'draft') startContinueDraft(latest)
@@ -348,9 +351,10 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Quotations</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn primary" onClick={startHeaderAction}>
-            {!quotes.length ? '+ Create quote'
-              : ((quotes[0].status || 'draft') === 'draft' ? 'Continue draft' : 'Revise quote')}
+          <button type="button" className="btn primary" onClick={startHeaderAction} disabled={quoteLocked} title={quoteLocked ? 'Locked — opportunity is Won' : ''}>
+            {quoteLocked ? 'Quote locked (Won)'
+              : (!quotes.length ? '+ Create quote'
+              : ((quotes[0].status || 'draft') === 'draft' ? 'Continue draft' : 'Revise quote'))}
           </button>
         </div>
       </div>
@@ -391,10 +395,10 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
                     <button type="button" className="btn" style={{ fontSize: 12 }} disabled title="Mark sent first">Export PDF</button>
                   )}
                   <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => openCopyModal(q)}>Copy for Excel</button>
-                  {q.status === 'draft' && (
+                  {q.status === 'draft' && !quoteLocked && (
                     <button type="button" className="btn primary" style={{ fontSize: 12 }} onClick={() => startContinueDraft(q)}>Continue draft</button>
                   )}
-                  {q.status !== 'superseded' && q.status !== 'draft' && (
+                  {q.status !== 'superseded' && q.status !== 'draft' && !quoteLocked && (
                     <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => startRevise(q)}>Revise</button>
                   )}
                   {q.status === 'draft' && (

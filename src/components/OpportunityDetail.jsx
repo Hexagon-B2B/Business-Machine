@@ -46,6 +46,9 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       purchase_order_no: opportunity.metadata?.purchase_order_no || opportunity.purchase_order_no || '',
       invoice_no: opportunity.metadata?.invoice_no || opportunity.invoice_no || '',
       invoice_date: opportunity.metadata?.invoice_date || opportunity.invoice_date || '',
+      invoices: (Array.isArray(opportunity.metadata?.invoices) && opportunity.metadata.invoices.length)
+        ? opportunity.metadata.invoices.map(i => ({ id: i.id || ('inv_' + Math.random().toString(36).slice(2, 8)), invoice_no: i.invoice_no || '', invoice_date: i.invoice_date || '' }))
+        : [{ id: 'inv_1', invoice_no: opportunity.metadata?.invoice_no || opportunity.invoice_no || '', invoice_date: (opportunity.metadata?.invoice_date || opportunity.invoice_date || '') }],
     })
   }, [opportunity?.id])
 
@@ -100,8 +103,11 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       next_action_due: row.next_action_due || null,
       solution: row.solution || null,
       purchase_order_no: stageNorm === 'won' ? ((row.purchase_order_no || '').trim() || null) : (row.metadata?.purchase_order_no || null),
-      invoice_no: stageNorm === 'won' ? ((row.invoice_no || '').trim() || null) : (row.metadata?.invoice_no || null),
-      invoice_date: stageNorm === 'won' ? (row.invoice_date || null) : (row.metadata?.invoice_date || null),
+      invoices: stageNorm === 'won'
+        ? (row.invoices || []).filter(i => (i.invoice_no || '').trim() || i.invoice_date).map(i => ({ id: i.id, invoice_no: (i.invoice_no || '').trim(), invoice_date: i.invoice_date || null }))
+        : (row.metadata?.invoices || []),
+      invoice_no: stageNorm === 'won' ? (((row.invoices || []).find(i => (i.invoice_no || '').trim()) || {}).invoice_no || (row.invoice_no || '')).trim() || null : (row.metadata?.invoice_no || null),
+      invoice_date: stageNorm === 'won' ? (((row.invoices || []).find(i => (i.invoice_no || '').trim()) || {}).invoice_date || row.invoice_date || null) : (row.metadata?.invoice_date || null),
     }
     const payload = {
       name: row.name,
@@ -353,16 +359,27 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
           )}
         </Field>
         {stage === 'won' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginTop: 8 }}>
+          <div style={{ marginTop: 8 }}>
             <Field label="Purchase order no *">
               <input className="input" required value={row.purchase_order_no || ''} onChange={e => setRow({ ...row, purchase_order_no: e.target.value })} />
             </Field>
-            <Field label="Invoice no">
-              <input className="input" value={row.invoice_no || ''} onChange={e => setRow({ ...row, invoice_no: e.target.value })} />
-            </Field>
-            <Field label="Invoice date">
-              <input className="input" type="date" value={String(row.invoice_date || '').slice(0, 10)} onChange={e => setRow({ ...row, invoice_date: e.target.value })} />
-            </Field>
+            <div style={{ marginTop: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>Invoices (one PO can have several)</div>
+                <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setRow(r => ({ ...r, invoices: [...(r.invoices || []), { id: 'inv_' + Math.random().toString(36).slice(2, 8), invoice_no: '', invoice_date: '' }] }))}>+ Add invoice</button>
+              </div>
+              {(row.invoices || []).map((inv, idx) => (
+                <div key={inv.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr 160px auto', gap: 8, marginBottom: 8, alignItems: 'end' }}>
+                  <Field label={idx === 0 ? 'Invoice no' : `Invoice no ${idx + 1}`}>
+                    <input className="input" value={inv.invoice_no || ''} onChange={e => setRow(r => ({ ...r, invoices: (r.invoices || []).map(x => x.id === inv.id ? { ...x, invoice_no: e.target.value } : x) }))} />
+                  </Field>
+                  <Field label="Invoice date">
+                    <input className="input" type="date" value={String(inv.invoice_date || '').slice(0, 10)} onChange={e => setRow(r => ({ ...r, invoices: (r.invoices || []).map(x => x.id === inv.id ? { ...x, invoice_date: e.target.value } : x) }))} />
+                  </Field>
+                  <button type="button" className="btn" style={{ fontSize: 12, color: '#991b1b', marginBottom: 2 }} disabled={(row.invoices || []).length <= 1} onClick={() => setRow(r => ({ ...r, invoices: (r.invoices || []).filter(x => x.id !== inv.id) }))}>Remove</button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
         <Actions saving={saving} onCancel={close} label="Save deal details" />
@@ -440,20 +457,32 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
               </table>
             </div>
           )}
-          {(row.metadata?.dispatches || []).map(d => (
-            <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 0', borderBottom: '1px solid #dcfce7', fontSize: 13 }}>
-              <div>
-                <strong>{d.label}</strong>{d.location ? ` · ${d.location}` : ''}
-                <div style={{ fontSize: 12, color: '#64748b' }}>
-                  {d.invoice_no ? `Inv ${d.invoice_no}` : 'No invoice #'}
-                  {d.invoice_date ? ` · Inv date ${d.invoice_date}` : ''}
-                  {d.dispatched_date ? ` · Dispatched ${d.dispatched_date}` : ''}
+          {(row.metadata?.dispatches || []).length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', marginBottom: 6, textTransform: 'uppercase' }}>Dispatch summary</div>
+              {(row.metadata?.dispatches || []).map(d => (
+                <div key={d.id} style={{ background: '#fff', border: '1px solid #bbf7d0', borderRadius: 8, padding: 10, marginBottom: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{d.label}{d.location ? <span style={{ fontWeight: 500, color: '#475569' }}> · {d.location}</span> : null}</div>
+                      <div style={{ fontSize: 12, color: '#475569', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
+                        <span>{d.invoice_no ? `Invoice ${d.invoice_no}` : 'No invoice #'}</span>
+                        {d.invoice_date ? <span>Invoice date {String(d.invoice_date).slice(0, 10)}</span> : null}
+                        {d.dispatched_date ? <span>Dispatched {String(d.dispatched_date).slice(0, 10)}</span> : null}
+                      </div>
+                      <div style={{ fontSize: 12, marginTop: 6 }}>{(d.lines || []).map(ln => `${ln.product_name || 'Item'} × ${ln.qty}`).join(' · ') || 'No product lines'}</div>
+                      <div style={{ fontSize: 12, color: '#0f172a', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 14px' }}>
+                        <span>Transport: {d.transport_cost != null && d.transport_cost !== '' ? '₹' + Number(d.transport_cost).toLocaleString('en-IN') : '—'}</span>
+                        <span>Other cost: {d.other_cost != null && d.other_cost !== '' ? '₹' + Number(d.other_cost).toLocaleString('en-IN') : '—'}</span>
+                      </div>
+                      {d.notes ? <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Notes: {d.notes}</div> : null}
+                    </div>
+                    <button type="button" className="btn" style={{ fontSize: 12, color: '#991b1b', flexShrink: 0 }} onClick={() => removeDispatch(d.id)}>Remove</button>
+                  </div>
                 </div>
-                <div style={{ fontSize: 12 }}>{(d.lines || []).map(ln => `${ln.product_name || 'Item'} × ${ln.qty}`).join(', ')}</div>
-              </div>
-              <button type="button" className="btn" style={{ fontSize: 12, color: '#991b1b' }} onClick={() => removeDispatch(d.id)}>Remove</button>
+              ))}
             </div>
-          ))}
+          )}
           <form onSubmit={addDispatch} style={{ marginTop: 10, padding: 12, background: '#fff', borderRadius: 8, border: '1px solid #e2e8f0' }}>
             <div style={{ fontWeight: 700, marginBottom: 8, fontSize: 13 }}>Add dispatch</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

@@ -50,27 +50,14 @@ export function QuoteEditor({
             ? `Revise ${baseQuote?.quotation_no || ''} → next version`
             : mode === 'edit-draft'
               ? 'Continue draft (same quote number)'
-              : 'New quotation — saves as draft'}
+              : 'New quotation (saves as draft — one number per opportunity)'}
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          {mode === 'revise' ? (
-            <>
-              <button type="button" className="btn" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>Save as draft</button>
-              <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: false })}>Save as next version</button>
-            </>
-          ) : (
-            <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
-              {saving ? 'Saving…' : (mode === 'edit-draft' ? 'Save draft' : 'Save as draft')}
-            </button>
-          )}
-        </div>
+        {mode !== 'revise' && (
+          <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
+            {saving ? 'Saving…' : (mode === 'edit-draft' ? 'Save draft' : 'Save as draft')}
+          </button>
+        )}
       </div>
-      {mode !== 'revise' && (
-        <div style={{ fontSize: 12, color: '#64748b', marginTop: -4, marginBottom: 10 }}>
-          Same quotation flow as a revision. Save as draft, then Mark sent when it is ready for the customer.
-        </div>
-      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
         <div>
@@ -242,32 +229,19 @@ export function QuoteEditor({
         boxShadow: '0 8px 28px rgba(15,23,42,0.22)', maxWidth: 920, margin: '0 auto',
         display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center',
       }}>
-        <div style={{ minWidth: 0 }}>
+        <div>
           <strong style={{ color: '#92400e' }}>Quotation summary</strong>
           <span style={{ color: '#a16207' }}> · updates as you type</span>
-          <div style={{ fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
-            Transfer ₹{Math.round(transferTotal).toLocaleString('en-IN')}
-            <span style={{ margin: '0 8px', color: '#fcd34d' }}>|</span>
-            Customer ₹{Math.round(customerTotal).toLocaleString('en-IN')}
-            <span style={{ margin: '0 8px', color: '#fcd34d' }}>|</span>
-            Margin ₹{Math.round(gross).toLocaleString('en-IN')} ({Number.isFinite(marginPct) ? marginPct.toFixed(1) : '—'}%)
-          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          {mode === 'revise' ? (
-            <>
-              <button type="button" className="btn" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>Save as draft</button>
-              <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: false })}>Save as next version</button>
-            </>
-          ) : (
-            <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
-              {saving ? 'Saving…' : (mode === 'edit-draft' ? 'Save draft' : 'Save as draft')}
-            </button>
-          )}
+        <div style={{ fontWeight: 800, color: '#0f172a' }}>
+          Transfer ₹{Math.round(transferTotal).toLocaleString('en-IN')}
+          <span style={{ margin: '0 10px', color: '#fcd34d' }}>|</span>
+          Customer ₹{Math.round(customerTotal).toLocaleString('en-IN')}
+          <span style={{ margin: '0 10px', color: '#fcd34d' }}>|</span>
+          Margin ₹{Math.round(gross).toLocaleString('en-IN')} ({Number.isFinite(marginPct) ? marginPct.toFixed(1) : '—'}%)
         </div>
       </div>
-      <div style={{ height: 72 }} />
+      <div style={{ height: 96 }} />
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12, flexWrap: 'wrap' }}>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>

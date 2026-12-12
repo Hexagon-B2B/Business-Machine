@@ -264,8 +264,10 @@ export async function loadCompanyQuotedItems(companyId) {
           opportunity_id: o.id,
           opportunity_name: o.name,
           stage: o.stage,
+          opportunity_stage: o.stage,
           quote_no: customerQuoteNo(q),
           quote_status: q.status,
+          quote_date: q.created_at || q.updated_at || null,
           ...it,
         })
       }

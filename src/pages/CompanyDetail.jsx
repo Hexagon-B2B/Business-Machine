@@ -226,7 +226,8 @@ export default function CompanyDetail({ id, go, access }) {
     { id: 'contacts', label: `Contacts (${contacts.length})` },
     { id: 'tasks', label: `Tasks (${tasks.length})` },
     { id: 'meetings', label: `Calls & meetings (${meetings.length})` },
-    { id: 'opportunities', label: `Opportunities (${opps.length})` },
+    { id: 'opps', label: `Opportunities (${opps.length})` },
+    { id: 'quoted', label: 'Quoted items' },
   ]
   return (
     <div>

@@ -171,7 +171,7 @@ export default function CompanyDetailBody(p) {
         </div>
       )}
 
-      {tab === 'quoted' && <CompanyQuotedItems companyId={id} />}
+      {tab === 'quoted' && <CompanyQuotedItems companyId={id} opportunities={opps} onOpenOpportunity={setSelectedOpp} />}
     </div>
   )
 }

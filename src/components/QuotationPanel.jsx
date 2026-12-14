@@ -288,6 +288,8 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
     try {
       const filled = form.items.filter(it => (it.product_name || '').trim() || (it.line_type === 'charge' && (Number(it.customer_price) || 0) > 0))
       if (!filled.length) { setError('Add at least one product or charge with a name / amount.'); return }
+      if (!(form.validity_date || '').trim() || !(form.delivery_tat || '').trim()) {
+        setError('Validity date and Delivery TAT are required.'); return }
       if (mode === 'revise' && !(form.revision_reason || '').trim()) {
         setError('Enter a revision reason (what changed), then Save again.'); return }
       if (!opportunity?.id) { setError('Deal not loaded — close and reopen.'); return }

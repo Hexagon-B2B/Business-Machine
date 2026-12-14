@@ -3,9 +3,9 @@ import { supabase } from '../supabase'
 import { OPP_STAGES, oppStageLabel, normalizeOppStage } from '../constants'
 import { Field, Actions, Badge } from '../ui'
 import QuotationPanel from './QuotationPanel'
-import { latestActiveQuote, removedItemsFromQuotes, quoteCustomerTotal, syncUpgradeQty } from '../lib/quotations'
+import { latestActiveQuote, removedItemsFromQuotes, quoteCustomerTotal, syncUpgradeQty, saveQuotation } from '../lib/quotations'
 
-export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved, goCompany, onBack }) {
+export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved, goCompany, onBack, onCopied }) {
   const close = onClose || onBack
   const [row, setRow] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -19,6 +19,9 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
   const [dispatchBusy, setDispatchBusy] = useState(false)
   const [liveQuotes, setLiveQuotes] = useState([])
   const [reinstateBusy, setReinstateBusy] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
+  const [copyName, setCopyName] = useState('')
+  const [copyBusy, setCopyBusy] = useState(false)
 
   async function refreshQuotes() {
     if (!opportunity?.id) { setLiveQuotes([]); return }
@@ -174,6 +177,28 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     })
   }
 
+  function cleanLine(src, id, parentId) {
+    return {
+      id,
+      parent_id: parentId,
+      line_type: src.line_type || 'product',
+      product_name: src.product_name || '',
+      specification: src.specification || '',
+      brand: src.brand || '',
+      model_part_no: src.model_part_no || '',
+      vendor: src.vendor || '',
+      quantity: Number(src.quantity) || 1,
+      transfer_price: src.transfer_price ?? src.cost_price ?? '',
+      customer_price: src.customer_price ?? src.unit_price ?? '',
+      margin_pct: src.margin_pct ?? '',
+      min_margin_pct: src.min_margin_pct ?? '',
+      billing: src.billing || 'on_bill',
+      charge_kind: src.charge_kind || '',
+      notes: src.notes || '',
+      optionality: src.optionality === 'optional' ? 'optional' : 'mandatory',
+    }
+  }
+
   async function reinstateItem(item) {
     if (stage === 'won') { setFlash('Reinstate is locked — opportunity is Won.'); return }
     if (!row?.id || reinstateBusy || !item) return
@@ -186,28 +211,22 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     if (!latest) { setReinstateBusy(false); setFlash('No quotation to reinstate into.'); return }
     const items = [...(latest.quotation_items || [])]
     const newId = 'li_' + Math.random().toString(36).slice(2, 10)
-    const restored = { ...item, id: newId, parent_id: null }
-    delete restored._identity
-    delete restored._from_quote
-    delete restored._from_version
-    delete restored._from_quote_id
+    const restored = cleanLine(item, newId, null)
     items.push(restored)
-    // Also reinstate upgrades that belonged to this product on the source quote
     const source = quotes.find(q => q.id === item._from_quote_id)
     if (source && (item.line_type || 'product') === 'product') {
-      const idMap = { [item.id]: newId }
       for (const up of (source.quotation_items || [])) {
         if (up.line_type !== 'upgrade' || String(up.parent_id) !== String(item.id)) continue
         const upId = 'li_' + Math.random().toString(36).slice(2, 10)
-        idMap[up.id] = upId
-        const copy = { ...up, id: upId, parent_id: newId }
-        delete copy._identity; delete copy._from_quote; delete copy._from_version; delete copy._from_quote_id
+        const copy = cleanLine(up, upId, newId)
+        copy.quantity = restored.quantity
         items.push(copy)
       }
     }
-    const total = quoteCustomerTotal(items)
+    const synced = syncUpgradeQty(items)
+    const total = quoteCustomerTotal(synced)
     const updatedQuotes = quotes.map(q => q.id === latest.id
-      ? { ...q, quotation_items: items, total_value: total, updated_at: new Date().toISOString() }
+      ? { ...q, quotation_items: synced, total_value: total, updated_at: new Date().toISOString() }
       : q)
     meta.quotes = updatedQuotes
     const { error } = await supabase.from('opportunities').update({ metadata: meta, deal_size: total }).eq('id', row.id)
@@ -215,8 +234,61 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
     if (error) { setFlash(error.message); return }
     setRow(r => ({ ...r, metadata: meta, deal_size: total }))
     setLiveQuotes(updatedQuotes)
-    setFlash('Item reinstated into the latest quote. Totals updated.')
+    setFlash('Added back as a new line (qty ' + restored.quantity + ' from v' + (item._from_version || 1) + '). Did not change existing lines.')
     if (onSaved) onSaved()
+  }
+
+  function openCopy() {
+    setCopyName('Copy of ' + (row?.name || 'opportunity'))
+    setCopyOpen(true)
+  }
+
+  async function copyAsNew() {
+    if (!row?.id || copyBusy) return
+    const name = (copyName || '').trim()
+    if (!name) { setFlash('Enter a name for the new opportunity.'); return }
+    setCopyBusy(true)
+    const quotes = quotesForOrder()
+    const latest = latestActiveQuote(quotes)
+    const payload = {
+      company_id: row.company_id,
+      name,
+      stage: latest ? 'quotation' : 'requirement',
+      deal_size: latest?.total_value ?? null,
+      requirement_description: row.requirement_description || opportunity?.requirement_description || name,
+      pain_points: row.solution || null,
+      primary_contact_id: row.primary_contact_id || null,
+      state: 'active',
+      metadata: { solution: row.solution || null, copied_from: row.id },
+    }
+    let { data: created, error } = await supabase.from('opportunities').insert(payload).select('id, name, company_id, stage').single()
+    if (error && /primary_contact|column/i.test(error.message || '')) {
+      delete payload.primary_contact_id
+      ;({ data: created, error } = await supabase.from('opportunities').insert(payload).select('id, name, company_id, stage').single())
+    }
+    if (error || !created) { setCopyBusy(false); setFlash(error?.message || 'Could not copy opportunity'); return }
+    if (latest) {
+      const items = syncUpgradeQty((latest.quotation_items || []).map(it => ({ ...it })))
+      const { error: qErr } = await saveQuotation({
+        opportunityId: created.id,
+        companyId: created.company_id,
+        status: 'draft',
+        validity_date: latest.validity_date,
+        delivery_tat: latest.delivery_tat,
+        payment_terms: latest.payment_terms,
+        transport_terms: latest.transport_terms,
+        delivery_location: latest.delivery_location,
+        special_terms: latest.special_terms,
+        notes: latest.notes,
+        items,
+      })
+      if (qErr) { setCopyBusy(false); setFlash('Opportunity copied, quote failed: ' + (qErr.message || '')); return }
+    }
+    setCopyBusy(false)
+    setCopyOpen(false)
+    setFlash('Copied as new: ' + name + '. Original is unchanged.')
+    if (onCopied) onCopied(created)
+    else if (onSaved) onSaved()
   }
 
   async function addDispatch(e) {
@@ -306,6 +378,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
           <div style={{ fontSize: 12, color: '#64748b' }}>{oppStageLabel(stage)} · Deal details · Quotations</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn" onClick={openCopy}>Copy as new</button>
           {goCompany && row.company_id && (
             <button type="button" className="btn" onClick={() => goCompany(row.company_id)}>Open company</button>
           )}
@@ -316,6 +389,21 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       </div>
 
       {flash && <div className="notice" style={{ marginBottom: 10 }}>{flash}</div>}
+      {copyOpen && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => !copyBusy && setCopyOpen(false)}>
+          <div className="card" style={{ width: 420, maxWidth: '96vw', padding: 16 }} onClick={e => e.stopPropagation()}>
+            <div style={{ fontWeight: 800, marginBottom: 8 }}>Copy as new opportunity</div>
+            <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>Same company. Latest quote is copied as a new draft with a new number. PO, invoice and dispatch are not copied. The original is not changed.</div>
+            <Field label="New opportunity name">
+              <input className="input" value={copyName} onChange={e => setCopyName(e.target.value)} />
+            </Field>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+              <button type="button" className="btn" disabled={copyBusy} onClick={() => setCopyOpen(false)}>Cancel</button>
+              <button type="button" className="btn primary" disabled={copyBusy} onClick={copyAsNew}>{copyBusy ? 'Copying…' : 'Save as new'}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={saveDeal} className="card" style={{ padding: 14, marginBottom: 14, borderLeft: '4px solid #0d9488', background: '#f0fdfa' }}>
         <div style={{ fontWeight: 800, marginBottom: 10, color: '#0f766e' }}>1. Deal details</div>
@@ -474,7 +562,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                     {stage === 'won' ? (
                       <span style={{ fontSize: 11, color: '#94a3b8' }}>Locked</span>
                     ) : (
-                      <button type="button" className="btn" style={{ fontSize: 12 }} disabled={reinstateBusy} onClick={() => reinstateItem(it)} title="Adds this line back as a new line on the latest quote. Does not overwrite existing lines.">Reinstate</button>
+                      <button type="button" className="btn" style={{ fontSize: 12 }} disabled={reinstateBusy} onClick={() => reinstateItem(it)} title="Adds this line back as a new line, with the quantity and details from the version it was removed from. Does not overwrite existing lines.">Reinstate</button>
                     )}
                   </div>
                 ))}

@@ -305,8 +305,8 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
 
       <form onSubmit={saveDeal} className="card" style={{ padding: 14, marginBottom: 14 }}>
         <div style={{ fontWeight: 700, marginBottom: 10 }}>1. Deal details</div>
-        <Field label="Name *">
-          <input className="input" required value={row.name || ''} onChange={e => setRow({ ...row, name: e.target.value })} />
+        <Field label="Name">
+          <input className="input" value={row.name || ''} readOnly tabIndex={-1} style={{ background: '#f1f5f9', color: '#475569' }} />
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Stage">

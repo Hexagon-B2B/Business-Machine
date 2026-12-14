@@ -525,6 +525,7 @@ export default function Opportunities({ go }) {
             opportunity={selected}
             onClose={() => { setSelected(null); setOpenQuotes(false); load() }}
             onSaved={() => load()}
+            onCopied={(created) => { setSelected({ ...selected, ...created, companies: selected.companies }); setOpenQuotes(true); load() }}
             goCompany={(cid) => { setSelected(null); setOpenQuotes(false); go('company', cid) }}
             initialShowQuote={openQuotes}
           />

@@ -13,6 +13,16 @@ export function QuoteEditor({
 }) {
   const items = form.items || []
   const products = items.filter(it => (it.line_type || 'product') === 'product')
+  const [tried, setTried] = useState(false)
+  const missValidity = !(form.validity_date || '').trim()
+  const missTat = !(form.delivery_tat || '').trim()
+  const missReason = mode === 'revise' && !(form.revision_reason || '').trim()
+  const red = (bad) => (tried && bad ? { border: '2px solid #dc2626', background: '#fef2f2', borderRadius: 8 } : undefined)
+  function trySave(opts) {
+    setTried(true)
+    if (missValidity || missTat || missReason) return
+    if (onSave) onSave(opts)
+  }
   const customerTotal = useMemo(() => quoteCustomerTotal(items), [items])
   const transferTotal = useMemo(() => quoteTransferTotal(items), [items])
   const marginPct = useMemo(() => quoteMargin(items), [items])
@@ -53,7 +63,7 @@ export function QuoteEditor({
               : 'New quotation (saves as draft — one number per opportunity)'}
         </div>
         {mode !== 'revise' && (
-          <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
+          <button type="button" className="btn primary" disabled={saving} onClick={() => trySave({ asDraft: true })}>
             {saving ? 'Saving…' : (mode === 'edit-draft' ? 'Save draft' : 'Save as draft')}
           </button>
         )}
@@ -61,12 +71,12 @@ export function QuoteEditor({
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
         <div>
-          <MiniLabel>Validity date</MiniLabel>
-          <input className="input" type="date" value={form.validity_date || ''} onChange={e => setForm({ ...form, validity_date: e.target.value })} />
+          <MiniLabel>Validity date *</MiniLabel>
+          <input className="input" type="date" value={form.validity_date || ''} onChange={e => setForm({ ...form, validity_date: e.target.value })} style={red(missValidity)} />
         </div>
         <div>
-          <MiniLabel>Delivery TAT</MiniLabel>
-          <input className="input" value={form.delivery_tat || ''} onChange={e => setForm({ ...form, delivery_tat: e.target.value })} placeholder="e.g. 2–3 weeks" />
+          <MiniLabel>Delivery TAT *</MiniLabel>
+          <input className="input" value={form.delivery_tat || ''} onChange={e => setForm({ ...form, delivery_tat: e.target.value })} placeholder="e.g. 2–3 weeks" style={red(missTat)} />
         </div>
         <div>
           <MiniLabel>Payment terms</MiniLabel>
@@ -89,7 +99,7 @@ export function QuoteEditor({
       {mode === 'revise' && (
         <div style={{ marginBottom: 12 }}>
           <MiniLabel>Revision reason * (required to save next version)</MiniLabel>
-          <input className="input" value={form.revision_reason || ''} onChange={e => setForm({ ...form, revision_reason: e.target.value })} placeholder="What changed" />
+          <input className="input" value={form.revision_reason || ''} onChange={e => setForm({ ...form, revision_reason: e.target.value })} placeholder="What changed" style={red(missReason)} />
         </div>
       )}
 
@@ -247,15 +257,15 @@ export function QuoteEditor({
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         {mode === 'revise' ? (
           <>
-            <button type="button" className="btn" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
+            <button type="button" className="btn" disabled={saving} onClick={() => trySave({ asDraft: true })}>
               {saving ? 'Saving…' : 'Save as draft'}
             </button>
-            <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: false })}>
+            <button type="button" className="btn primary" disabled={saving} onClick={() => trySave({ asDraft: false })}>
               {saving ? 'Saving…' : 'Save as next version'}
             </button>
           </>
         ) : (
-          <button type="button" className="btn primary" disabled={saving} onClick={() => onSave && onSave({ asDraft: true })}>
+          <button type="button" className="btn primary" disabled={saving} onClick={() => trySave({ asDraft: true })}>
             {saving ? 'Saving…' : (mode === 'edit-draft' ? 'Save draft' : 'Save as draft')}
           </button>
         )}

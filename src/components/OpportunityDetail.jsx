@@ -289,6 +289,9 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
         <div>
           <div style={{ fontWeight: 800, fontSize: 16 }}>{row.name || 'Opportunity'}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+            {opportunity?.companies?.name || opportunity?.companies?.legal_name || 'Company'}
+          </div>
           <div style={{ fontSize: 12, color: '#64748b' }}>{oppStageLabel(stage)} · Deal details · Quotations</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -303,10 +306,13 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
 
       {flash && <div className="notice" style={{ marginBottom: 10 }}>{flash}</div>}
 
-      <form onSubmit={saveDeal} className="card" style={{ padding: 14, marginBottom: 14 }}>
-        <div style={{ fontWeight: 700, marginBottom: 10 }}>1. Deal details</div>
-        <Field label="Name">
-          <input className="input" value={row.name || ''} readOnly tabIndex={-1} style={{ background: '#f1f5f9', color: '#475569' }} />
+      <form onSubmit={saveDeal} className="card" style={{ padding: 14, marginBottom: 14, borderLeft: '4px solid #0d9488', background: '#f0fdfa' }}>
+        <div style={{ fontWeight: 800, marginBottom: 10, color: '#0f766e' }}>1. Deal details</div>
+        <Field label="Company">
+          <input className="input" value={opportunity?.companies?.name || opportunity?.companies?.legal_name || ''} readOnly tabIndex={-1} style={{ background: '#fff', color: '#0f172a', fontWeight: 700 }} />
+        </Field>
+        <Field label="Deal name">
+          <input className="input" value={row.name || ''} readOnly tabIndex={-1} style={{ background: '#fff', color: '#0f172a', fontWeight: 600 }} />
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Stage">
@@ -402,7 +408,12 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
             </div>
           </div>
         )}
-        <Actions saving={saving} onCancel={close} label="Save deal details" />
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
+          <button type="button" className="btn" onClick={close}>Cancel</button>
+          <button type="submit" className="btn" disabled={saving} style={{ background: '#0d9488', borderColor: '#0f766e', color: '#fff', fontWeight: 700 }}>
+            {saving ? 'Saving...' : 'Save deal details'}
+          </button>
+        </div>
       </form>
 
       {(() => {

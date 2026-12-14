@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Badge } from '../ui'
 import {
-  emptyItem, emptyUpgrade, emptyCharge, groupRollup, quoteGroups,
+  emptyItem, emptyUpgrade, emptyCharge, groupRollup, quoteGroups, syncUpgradeQty,
   loadQuotesForOpp, saveQuotation, updateQuoteStatus, discardDraftQuote,
   formatQuoteForExcel, customerQuoteNo, downloadQuotePdf, openQuotePrintWindow, DEFAULT_TAX_PCT,
 } from '../lib/quotations'
@@ -53,10 +53,10 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
         parent_id: it.parent_id || null,
       }
     })
-    return cloned.map(it => ({
+    return syncUpgradeQty(cloned.map(it => ({
       ...it,
       parent_id: it.parent_id && idMap[String(it.parent_id)] ? idMap[String(it.parent_id)] : null,
-    }))
+    })))
   }
 
   useEffect(() => { if (opportunity?.id) load() }, [opportunity?.id])
@@ -185,8 +185,7 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
       })
       const changed = items.find(it => it.id === id)
       if (changed && (changed.line_type || 'product') === 'product' && key === 'quantity') {
-        const q = Number(val) || 1
-        items = items.map(it => it.line_type === 'upgrade' && String(it.parent_id) === String(id) ? { ...it, quantity: q } : it)
+        items = syncUpgradeQty(items)
       }
       const driverKeys = ['min_margin_pct', 'margin_pct', 'transfer_price', 'quantity']
       if (changed && (changed.line_type || 'product') === 'product' && driverKeys.includes(key)) {
@@ -293,7 +292,7 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
       if (mode === 'revise' && !(form.revision_reason || '').trim()) {
         setError('Enter a revision reason (what changed), then Save again.'); return }
       if (!opportunity?.id) { setError('Deal not loaded — close and reopen.'); return }
-      let items = form.items.map(it => ({ ...it }))
+      let items = syncUpgradeQty(form.items.map(it => ({ ...it })))
       for (const prod of items.filter(i => (i.line_type || 'product') === 'product')) {
         const g = groupRollup(prod, items)
         if (g.transferTotal > 0 || g.customerTotal > 0) {

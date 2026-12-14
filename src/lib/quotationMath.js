@@ -162,7 +162,25 @@ export function quoteCustomerTotal(items) {
 }
 
 export function quoteTransferTotal(items) {
-  return Math.round((items || []).reduce((s, it) => s + lineTransferTotal(it), 0) * 100) / 100
+  const groups = quoteGroups(items)
+  const productXfer = groups.reduce((s, g) => s + (Number(g.transferTotal) || 0), 0)
+  const charges = (items || []).filter(it => it.line_type === 'charge')
+  const chargeXfer = charges.reduce((s, c) => s + lineTransferTotal(c), 0)
+  return Math.round((productXfer + chargeXfer) * 100) / 100
+}
+
+export function syncUpgradeQty(items) {
+  const list = items || []
+  const baseQty = {}
+  for (const it of list) {
+    if ((it.line_type || 'product') === 'product') baseQty[String(it.id)] = Number(it.quantity) || 1
+  }
+  return list.map(it => {
+    if (it.line_type !== 'upgrade' || !it.parent_id) return it
+    const q = baseQty[String(it.parent_id)]
+    if (!q) return it
+    return Number(it.quantity) === q ? it : { ...it, quantity: q }
+  })
 }
 
 export function quoteMargin(items) {

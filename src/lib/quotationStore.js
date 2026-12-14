@@ -58,11 +58,11 @@ export async function saveQuotation(opts) {
     const idMap = {}
     items.forEach(it => {
       const raw = String(it.id || '')
-      idMap[it.id] = raw.startsWith('tmp_') ? 'li_' + Math.random().toString(36).slice(2, 10) : (it.id || ('li_' + Math.random().toString(36).slice(2, 10)))
+      idMap[raw] = raw.startsWith('tmp_') ? 'li_' + Math.random().toString(36).slice(2, 10) : (it.id || ('li_' + Math.random().toString(36).slice(2, 10)))
     })
     const rowItems = items.filter(it => (it.product_name || '').trim() || it.line_type === 'charge').map((it, i) => ({
-      id: idMap[it.id] || it.id,
-      parent_id: it.parent_id && idMap[it.parent_id] ? idMap[it.parent_id] : (it.parent_id || null),
+      id: idMap[String(it.id)] || it.id,
+      parent_id: it.parent_id && idMap[String(it.parent_id)] ? idMap[String(it.parent_id)] : (it.parent_id || null),
       line_type: it.line_type || 'product',
       product_name: it.product_name || '',
       specification: it.specification || '',
@@ -122,11 +122,11 @@ export async function saveQuotation(opts) {
   const id = 'qt_' + Math.random().toString(36).slice(2, 12)
   const idMap = {}
   items.forEach(it => {
-    idMap[it.id] = 'li_' + Math.random().toString(36).slice(2, 10)
+    idMap[String(it.id)] = 'li_' + Math.random().toString(36).slice(2, 10)
   })
   const rowItems = items.filter(it => (it.product_name || '').trim() || it.line_type === 'charge').map((it, i) => ({
-    id: idMap[it.id],
-    parent_id: it.parent_id && idMap[it.parent_id] ? idMap[it.parent_id] : null,
+    id: idMap[String(it.id)],
+    parent_id: it.parent_id && idMap[String(it.parent_id)] ? idMap[String(it.parent_id)] : (it.parent_id || null),
     line_type: it.line_type || 'product',
     product_name: it.product_name || '',
     specification: it.specification || '',

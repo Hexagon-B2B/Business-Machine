@@ -158,8 +158,12 @@ export function QuoteEditor({
                 <input className="input" type="number" value={prod.customer_price ?? ''} onChange={e => setGroupCustomer(prod.id, e.target.value)} />
               </div>
             </div>
-            <div style={{ marginTop: 6, fontSize: 12, color: '#64748b' }}>
-              Package transfer ₹{(g.transferTotal || 0).toLocaleString('en-IN')} · Customer ₹{(g.customerTotal || 0).toLocaleString('en-IN')}
+            <div style={{ marginTop: 6, fontSize: 12, color: '#334155' }}>
+              Package transfer ₹{(g.transferTotal || 0).toLocaleString('en-IN')}
+              {' '}= (base ₹{Number(prod.transfer_price || 0).toLocaleString('en-IN')}
+              {upgrades.length ? ' + ' + upgrades.map(u => '₹' + Number(u.transfer_price || 0).toLocaleString('en-IN')).join(' + ') : ''})
+              × {Number(prod.quantity) || 1}
+              {' '}· Customer ₹{(g.customerTotal || 0).toLocaleString('en-IN')}
             </div>
             <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
               <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => addUpgrade(prod.id)}>+ Upgrade / sub-item</button>
@@ -167,6 +171,7 @@ export function QuoteEditor({
             </div>
             {upgrades.map(up => (
               <div key={up.id} style={{ marginTop: 8, marginLeft: 12, padding: 8, background: '#fff', border: '1px dashed #cbd5e1', borderRadius: 6 }}>
+                <div style={{ fontSize: 11, color: '#64748b', marginBottom: 6 }}>Qty follows base · {Number(prod.quantity) || 1} (same config for every unit)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 8, marginBottom: 6 }}>
                   <div>
                     <MiniLabel>Upgrade / sub-item name</MiniLabel>

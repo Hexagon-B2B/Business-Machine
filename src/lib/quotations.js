@@ -1,7 +1,7 @@
 export {
   DEFAULT_TAX_PCT,
   emptyItem, emptyUpgrade, emptyCharge,
-  lineTransferTotal, childUpgrades, groupRollup, quoteGroups, syncUpgradeQty,
+  lineTransferTotal, childUpgrades, groupRollup, quoteGroups, syncUpgradeQty, lineQtyForDisplay,
   lineCustomerTotal, quoteCustomerTotal, quoteTransferTotal, quoteMargin,
   customerQuoteNo, nextQuoteNo, companyInitials, indianFy,
   itemIdentity, latestActiveQuote, removedItemsFromQuotes,

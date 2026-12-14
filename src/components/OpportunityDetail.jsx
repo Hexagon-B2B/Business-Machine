@@ -3,7 +3,7 @@ import { supabase } from '../supabase'
 import { OPP_STAGES, oppStageLabel, normalizeOppStage } from '../constants'
 import { Field, Actions, Badge } from '../ui'
 import QuotationPanel from './QuotationPanel'
-import { latestActiveQuote, removedItemsFromQuotes, quoteCustomerTotal } from '../lib/quotations'
+import { latestActiveQuote, removedItemsFromQuotes, quoteCustomerTotal, syncUpgradeQty } from '../lib/quotations'
 
 export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved, goCompany, onBack }) {
   const close = onClose || onBack
@@ -23,7 +23,18 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
   async function refreshQuotes() {
     if (!opportunity?.id) { setLiveQuotes([]); return }
     const { data } = await supabase.from('opportunities').select('id, metadata, deal_size').eq('id', opportunity.id).maybeSingle()
-    const quotes = Array.isArray(data?.metadata?.quotes) ? data.metadata.quotes : []
+    let quotes = Array.isArray(data?.metadata?.quotes) ? data.metadata.quotes : []
+    let qtyFixed = false
+    quotes = quotes.map(q => {
+      const items = syncUpgradeQty(q.quotation_items || [])
+      const dirty = items.some((it, i) => it !== (q.quotation_items || [])[i])
+      if (dirty) qtyFixed = true
+      return dirty ? { ...q, quotation_items: items } : q
+    })
+    if (qtyFixed && data) {
+      const meta = { ...(data.metadata || {}), quotes }
+      await supabase.from('opportunities').update({ metadata: meta }).eq('id', opportunity.id)
+    }
     setLiveQuotes(quotes)
     if (data) {
       setRow(r => r ? { ...r, metadata: { ...(r.metadata || {}), ...(data.metadata || {}), quotes }, deal_size: data.deal_size ?? r.deal_size } : r)
@@ -433,13 +444,19 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginBottom: 8 }}>
                 <thead><tr><th style={{ textAlign: 'left', padding: 4 }}>Item</th><th style={{ textAlign: 'left', padding: 4 }}>Type</th><th style={{ textAlign: 'right', padding: 4 }}>Qty</th></tr></thead>
                 <tbody>
-                  {active.map(it => (
+                  {active.map(it => {
+                    const parent = it.line_type === 'upgrade'
+                      ? active.find(p => (p.line_type || 'product') === 'product' && String(p.id) === String(it.parent_id))
+                      : null
+                    const qty = parent ? (Number(parent.quantity) || 1) : (it.quantity ?? 1)
+                    return (
                     <tr key={it.id}>
                       <td style={{ padding: 4 }}>{[it.brand, it.product_name].filter(Boolean).join(' · ') || 'Item'}</td>
                       <td style={{ padding: 4, color: '#64748b' }}>{it.line_type || 'product'}</td>
-                      <td style={{ padding: 4, textAlign: 'right', fontWeight: 700 }}>{it.quantity ?? 1}</td>
+                      <td style={{ padding: 4, textAlign: 'right', fontWeight: 700 }}>{qty}</td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             )}

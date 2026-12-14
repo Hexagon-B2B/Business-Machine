@@ -445,8 +445,9 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                 <thead><tr><th style={{ textAlign: 'left', padding: 4 }}>Item</th><th style={{ textAlign: 'left', padding: 4 }}>Type</th><th style={{ textAlign: 'right', padding: 4 }}>Qty</th></tr></thead>
                 <tbody>
                   {active.map(it => {
+                    const products = active.filter(p => (p.line_type || 'product') === 'product')
                     const parent = it.line_type === 'upgrade'
-                      ? active.find(p => (p.line_type || 'product') === 'product' && String(p.id) === String(it.parent_id))
+                      ? (products.find(p => String(p.id) === String(it.parent_id)) || (products.length === 1 ? products[0] : null))
                       : null
                     const qty = parent ? (Number(parent.quantity) || 1) : (it.quantity ?? 1)
                     return (

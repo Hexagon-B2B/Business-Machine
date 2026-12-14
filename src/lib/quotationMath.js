@@ -171,16 +171,29 @@ export function quoteTransferTotal(items) {
 
 export function syncUpgradeQty(items) {
   const list = items || []
+  const products = list.filter(it => (it.line_type || 'product') === 'product')
   const baseQty = {}
-  for (const it of list) {
-    if ((it.line_type || 'product') === 'product') baseQty[String(it.id)] = Number(it.quantity) || 1
-  }
+  for (const it of products) baseQty[String(it.id)] = Number(it.quantity) || 1
+  const only = products.length === 1 ? products[0] : null
   return list.map(it => {
-    if (it.line_type !== 'upgrade' || !it.parent_id) return it
-    const q = baseQty[String(it.parent_id)]
+    if (it.line_type !== 'upgrade') return it
+    let parentId = it.parent_id ? String(it.parent_id) : ''
+    if (!parentId || baseQty[parentId] == null) {
+      if (!only) return it
+      parentId = String(only.id)
+    }
+    const q = baseQty[parentId]
     if (!q) return it
-    return Number(it.quantity) === q ? it : { ...it, quantity: q }
+    if (Number(it.quantity) === q && String(it.parent_id || '') === parentId) return it
+    return { ...it, parent_id: parentId, quantity: q }
   })
+}
+
+export function lineQtyForDisplay(it, items) {
+  if (!it || it.line_type !== 'upgrade') return Number(it?.quantity) || 1
+  const synced = syncUpgradeQty(items || [])
+  const found = synced.find(x => String(x.id) === String(it.id))
+  return Number(found?.quantity) || Number(it.quantity) || 1
 }
 
 export function quoteMargin(items) {

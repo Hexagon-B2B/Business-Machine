@@ -63,9 +63,9 @@ export default function Companies({ go, access }) {
       if (!companyIds?.length) return {}
       for (const id of companyIds) ensure(id)
     }
-    let tasksQ = supabase.from('tasks').select('company_id').neq('state', 'deleted').in('status', ['open', 'in_progress']).limit(10000)
-    let callsQ = supabase.from('meetings_calls').select('company_id').neq('state', 'deleted').limit(10000)
-    let oppsQ = supabase.from('opportunities').select('company_id, stage, deal_size').neq('state', 'deleted').limit(10000)
+    let tasksQ = supabase.from('tasks').select('company_id').or('state.is.null,state.neq.deleted').in('status', ['open', 'in_progress']).limit(10000)
+    let callsQ = supabase.from('meetings_calls').select('company_id').or('state.is.null,state.neq.deleted').limit(10000)
+    let oppsQ = supabase.from('opportunities').select('company_id, stage, deal_size').or('state.is.null,state.neq.deleted').limit(10000)
     if (!all && companyIds?.length) {
       tasksQ = tasksQ.in('company_id', companyIds)
       callsQ = callsQ.in('company_id', companyIds)

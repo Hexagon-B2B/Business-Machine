@@ -233,7 +233,7 @@ export default function CompanyDetail({ id, go, access }) {
     <div>
       {flash && <div className="notice" style={{ marginBottom: 10 }}>{flash}</div>}
       {selectedOpp ? (
-        <OpportunityDetail opportunity={{ ...selectedOpp, companies: company }} contacts={contacts} onClose={() => { setSelectedOpp(null); load() }} onSaved={() => load()} />
+        <OpportunityDetail opportunity={{ ...selectedOpp, companies: company }} contacts={contacts} onClose={() => { setSelectedOpp(null); load() }} onSaved={() => load()} onCopied={(created) => { setSelectedOpp({ ...selectedOpp, ...created, companies: company }); load() }} />
       ) : (
         <CompanyDetailBody
           company={company} contacts={contacts} tasks={tasks} meetings={meetings} opps={opps}

@@ -16,11 +16,29 @@ export function QuoteEditor({
   const [tried, setTried] = useState(false)
   const missValidity = !(form.validity_date || '').trim()
   const missTat = !(form.delivery_tat || '').trim()
+  const missPay = !(form.payment_terms || '').trim()
+  const missLoc = !(form.delivery_location || '').trim()
+  const transportMode = form.transport_mode || (form.transport_terms === 'Chargeable' ? 'chargeable' : (form.transport_terms === 'Free delivery' || form.transport_mode === 'free' ? 'free' : ''))
+  const missTransport = transportMode !== 'free' && transportMode !== 'chargeable'
   const missReason = mode === 'revise' && !(form.revision_reason || '').trim()
+  const quoteDate = String((baseQuote && baseQuote.created_at) || new Date().toISOString()).slice(0, 10)
+  const missValidityAfter = !missValidity && form.validity_date <= quoteDate
+  const namedProducts = products.filter(p => (p.product_name || '').trim())
+  const badMarkup = namedProducts.filter(p => !(Number(p.margin_pct) > 0))
+  const missMarkup = badMarkup.length > 0
+  const problems = []
+  if (missValidity) problems.push('Validity')
+  if (missValidityAfter) problems.push('Validity must be after the quotation date (' + quoteDate + ')')
+  if (missTat) problems.push('Delivery TAT')
+  if (missPay) problems.push('Payment terms')
+  if (missLoc) problems.push('Delivery location')
+  if (missTransport) problems.push('Transportation (Free or Chargeable)')
+  if (missMarkup) problems.push('% Markup (after min) must be greater than 0 on: ' + badMarkup.map(p => p.product_name).join(', '))
+  if (missReason) problems.push('Revision reason')
   const red = (bad) => (tried && bad ? { border: '2px solid #dc2626', background: '#fef2f2', borderRadius: 8 } : undefined)
   function trySave(opts) {
     setTried(true)
-    if (missValidity || missTat || missReason) return
+    if (problems.length) return
     if (onSave) onSave(opts)
   }
   const customerTotal = useMemo(() => quoteCustomerTotal(items), [items])
@@ -72,29 +90,38 @@ export function QuoteEditor({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
         <div>
           <MiniLabel>Validity date *</MiniLabel>
-          <input className="input" type="date" value={form.validity_date || ''} onChange={e => setForm({ ...form, validity_date: e.target.value })} style={red(missValidity)} />
+          <input className="input" type="date" value={form.validity_date || ''} onChange={e => setForm({ ...form, validity_date: e.target.value })} style={red(missValidity || missValidityAfter)} />
         </div>
         <div>
           <MiniLabel>Delivery TAT *</MiniLabel>
           <input className="input" value={form.delivery_tat || ''} onChange={e => setForm({ ...form, delivery_tat: e.target.value })} placeholder="e.g. 2–3 weeks" style={red(missTat)} />
         </div>
         <div>
-          <MiniLabel>Payment terms</MiniLabel>
-          <input className="input" value={form.payment_terms || ''} onChange={e => setForm({ ...form, payment_terms: e.target.value })} />
+          <MiniLabel>Payment terms *</MiniLabel>
+          <input className="input" value={form.payment_terms || ''} onChange={e => setForm({ ...form, payment_terms: e.target.value })} style={red(missPay)} />
         </div>
         <div>
-          <MiniLabel>Delivery location</MiniLabel>
-          <input className="input" value={form.delivery_location || ''} onChange={e => setForm({ ...form, delivery_location: e.target.value })} />
+          <MiniLabel>Delivery location *</MiniLabel>
+          <input className="input" value={form.delivery_location || ''} onChange={e => setForm({ ...form, delivery_location: e.target.value })} style={red(missLoc)} />
         </div>
         <div>
-          <MiniLabel>Transportation</MiniLabel>
-          <select className="input" value={form.transport_mode || (form.transport_terms === 'Chargeable' ? 'chargeable' : '')} onChange={e => setTransportMode(e.target.value)}>
+          <MiniLabel>Transportation *</MiniLabel>
+          <select className="input" value={transportMode} onChange={e => setTransportMode(e.target.value)} style={red(missTransport)}>
             <option value="">—</option>
             <option value="free">Free</option>
             <option value="chargeable">Chargeable</option>
           </select>
         </div>
       </div>
+
+      {tried && problems.length > 0 && (
+        <div style={{ margin: '0 0 12px', padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#991b1b', fontSize: 13 }}>
+          <strong>Cannot save. Missing or invalid:</strong>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+            {problems.map(p => <li key={p}>{p}</li>)}
+          </ul>
+        </div>
+      )}
 
       {mode === 'revise' && (
         <div style={{ marginBottom: 12 }}>
@@ -150,8 +177,8 @@ export function QuoteEditor({
                 <input className="input" type="number" value={prod.min_margin_pct ?? ''} onChange={e => setItem(prod.id, 'min_margin_pct', e.target.value)} />
               </div>
               <div>
-                <MiniLabel>% Markup (after min)</MiniLabel>
-                <input className="input" type="number" value={prod.margin_pct ?? ''} onChange={e => applyGroupMargin(prod.id, e.target.value)} />
+                <MiniLabel>% Markup (after min) *</MiniLabel>
+                <input className="input" type="number" value={prod.margin_pct ?? ''} onChange={e => applyGroupMargin(prod.id, e.target.value)} style={red(tried && (prod.product_name || '').trim() && !(Number(prod.margin_pct) > 0))} />
               </div>
               <div>
                 <MiniLabel>Customer rate</MiniLabel>

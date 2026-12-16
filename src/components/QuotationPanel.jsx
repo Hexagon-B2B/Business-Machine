@@ -49,7 +49,7 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
         margin_pct: it.margin_pct ?? '', min_margin_pct: it.min_margin_pct ?? '',
         line_type: it.line_type || 'product', billing: it.billing || 'on_bill',
         charge_kind: typeof it.charge_kind === 'string' ? it.charge_kind : '',
-        notes: it.notes || '', optionality: it.optionality === 'optional' ? 'optional' : 'mandatory',
+        notes: it.notes || '', optionality: it.optionality === 'optional' ? 'optional' : 'mandatory', gst_pct: it.gst_pct ?? '',
         parent_id: it.parent_id || null,
       }
     })

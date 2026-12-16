@@ -287,8 +287,18 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
     try {
       const filled = form.items.filter(it => (it.product_name || '').trim() || (it.line_type === 'charge' && (Number(it.customer_price) || 0) > 0))
       if (!filled.length) { setError('Add at least one product or charge with a name / amount.'); return }
-      if (!(form.validity_date || '').trim() || !(form.delivery_tat || '').trim()) {
-        setError('Validity date and Delivery TAT are required.'); return }
+      const missing = []
+      if (!(form.validity_date || '').trim()) missing.push('Validity')
+      if (!(form.delivery_tat || '').trim()) missing.push('Delivery TAT')
+      if (!(form.payment_terms || '').trim()) missing.push('Payment terms')
+      if (!(form.delivery_location || '').trim()) missing.push('Delivery location')
+      const tMode = form.transport_mode || (form.transport_terms === 'Chargeable' ? 'chargeable' : '')
+      if (tMode !== 'free' && tMode !== 'chargeable') missing.push('Transportation (Free or Chargeable)')
+      const qDate = String((baseQuote && baseQuote.created_at) || new Date().toISOString()).slice(0, 10)
+      if ((form.validity_date || '').trim() && form.validity_date <= qDate) missing.push('Validity must be after the quotation date (' + qDate + ')')
+      const badMk = form.items.filter(it => (it.line_type || 'product') === 'product' && (it.product_name || '').trim() && !(Number(it.margin_pct) > 0))
+      if (badMk.length) missing.push('% Markup (after min) must be greater than 0 on: ' + badMk.map(it => it.product_name).join(', '))
+      if (missing.length) { setError('Cannot save. Missing or invalid: ' + missing.join('; ')); return }
       if (mode === 'revise' && !(form.revision_reason || '').trim()) {
         setError('Enter a revision reason (what changed), then Save again.'); return }
       if (!opportunity?.id) { setError('Deal not loaded — close and reopen.'); return }

@@ -27,7 +27,7 @@ export default function QuotationExpandedPreview({ q }) {
       <div style={{ padding: '16px 18px' }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#0f172a', marginBottom: 10, borderBottom: '2px solid #0f172a', paddingBottom: 6 }}>Line items</div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead><tr style={{ background: '#f1f5f9' }}><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1', width: 36 }}>SL</th><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Description</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Qty</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Unit ₹</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Amount ₹</th></tr></thead>
+          <thead><tr style={{ background: '#f1f5f9' }}><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1', width: 36 }}>SL</th><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Description</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Qty</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Unit ₹</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Amount (ex-tax)</th></tr></thead>
           <tbody>
             {groups.map((g, i) => (
               <tr key={g.base?.id || i} style={{ background: i % 2 ? '#f8fafc' : '#fff' }}>
@@ -60,11 +60,14 @@ export default function QuotationExpandedPreview({ q }) {
               return (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', fontSize: 13 }}><span style={{ color: '#64748b', fontWeight: 600 }}>Subtotal (ex-tax)</span><span style={{ fontWeight: 700 }}>₹ {tax.subtotal.toLocaleString('en-IN')}</span></div>
-                  {tax.rates.map(r => (
-                    <div key={r.pct} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 14px', fontSize: 13 }}><span style={{ color: '#64748b' }}>GST @ {r.pct}%</span><span>₹ {Math.round(r.tax).toLocaleString('en-IN')}</span></div>
-                  ))}
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 14px', borderTop: '1px solid #e2e8f0', fontSize: 13 }}><span style={{ color: '#64748b', fontWeight: 600 }}>Total tax</span><span style={{ fontWeight: 700 }}>₹ {tax.tax.toLocaleString('en-IN')}</span></div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 14px', background: '#0f172a', color: '#f8fafc', fontSize: 14 }}><span style={{ fontWeight: 700 }}>Total quotation value</span><span style={{ fontWeight: 800 }}>₹ {tax.grand.toLocaleString('en-IN')}</span></div>
+                  <div style={{ padding: '8px 14px', borderTop: '1px dashed #cbd5e1', background: '#f8fafc' }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#64748b', marginBottom: 4 }}>Tax summary</div>
+                    {tax.rates.map(r => (
+                      <div key={r.pct} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#475569', padding: '2px 0' }}><span>GST @ {r.pct}%</span><span>₹ {Math.round(r.tax).toLocaleString('en-IN')}</span></div>
+                    ))}
+                  </div>
                 </>
               )
             })()}
@@ -136,7 +139,7 @@ export default function QuotationExpandedPreview({ q }) {
       <div style={{ padding: '16px 18px' }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#0f172a', marginBottom: 10, borderBottom: '2px solid #0f172a', paddingBottom: 6 }}>Line items</div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead><tr style={{ background: '#f1f5f9' }}><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1', width: 36 }}>SL</th><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Description</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Qty</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Unit ₹</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Amount ₹</th></tr></thead>
+          <thead><tr style={{ background: '#f1f5f9' }}><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1', width: 36 }}>SL</th><th style={{ textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Description</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Qty</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Unit ₹</th><th style={{ textAlign: 'right', padding: '8px 6px', borderBottom: '1px solid #cbd5e1' }}>Amount (ex-tax)</th></tr></thead>
           <tbody>
             {groups.map((g, i) => (
               <tr key={g.base?.id || i} style={{ background: i % 2 ? '#f8fafc' : '#fff' }}>

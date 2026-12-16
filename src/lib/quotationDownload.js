@@ -60,7 +60,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
     if (!html2canvas || !jsPDF) throw new Error('PDF libraries failed to load')
 
     const captureOpts = {
-      scale: 2,
+      scale: 1.5,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
@@ -120,7 +120,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
       if (startNewPage) pdf.addPage()
 
       if (imgH <= usableH + 1) {
-        const imgData = canvas.toDataURL('image/jpeg', 1)
+        const imgData = canvas.toDataURL('image/jpeg', 0.72)
         pdf.addImage(imgData, 'JPEG', margin, margin, imgW, imgH, undefined, 'SLOW')
         return
       }
@@ -158,7 +158,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height)
         ctx.drawImage(canvas, 0, p.start, canvas.width, sliceH, 0, 0, canvas.width, sliceH)
-        const imgData = sliceCanvas.toDataURL('image/jpeg', 1)
+        const imgData = sliceCanvas.toDataURL('image/jpeg', 0.72)
         const sliceMm = (sliceH / canvas.height) * imgH
         pdf.addImage(imgData, 'JPEG', margin, margin, imgW, sliceMm, undefined, 'SLOW')
       })

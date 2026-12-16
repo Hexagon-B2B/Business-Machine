@@ -2,7 +2,7 @@ import { supabase } from '../supabase'
 import { logActivity } from './activityLog'
 import {
   emptyItem, groupRollup, quoteGroups, quoteCustomerTotal, quoteTransferTotal, quoteMargin, customerQuoteNo,
-  normalizeItem, nextQuoteNo, companyInitials, indianFy, lineCustomerTotal, DEFAULT_TAX_PCT,
+  normalizeItem, nextQuoteNo, companyInitials, indianFy, lineCustomerTotal, DEFAULT_TAX_PCT, quoteTaxSummary, lineGstPct,
 } from './quotationMath'
 
 export async function loadQuotesForOpp(opportunityId) {
@@ -142,6 +142,7 @@ export async function saveQuotation(opts) {
     charge_kind: typeof it.charge_kind === 'string' ? it.charge_kind : '',
     notes: it.notes || '',
     optionality: it.optionality === 'optional' ? 'optional' : 'mandatory',
+    gst_pct: it.gst_pct === '' || it.gst_pct == null ? null : Number(it.gst_pct),
     sort_order: i,
   }))
   const quote = {
@@ -214,7 +215,7 @@ export function formatQuoteForExcel(quote, { taxPct = DEFAULT_TAX_PCT } = {}) {
   const items = quote.quotation_items || []
   const groups = quoteGroups(items)
   const lines = []
-  lines.push(['SL No', 'Brand', 'Description', 'Rate', 'Qty', 'Amount'].join('\t'))
+  lines.push(['SL No', 'Brand', 'Description', 'Rate', 'Qty', 'GST %', 'Amount'].join('\t'))
   let sl = 0
   for (const g of groups.filter(x => !x.isOptional)) {
     sl += 1
@@ -223,27 +224,31 @@ export function formatQuoteForExcel(quote, { taxPct = DEFAULT_TAX_PCT } = {}) {
     const brand = g.base.brand || ''
     const extras = (g.upgrades || []).map(u => (u.product_name || '').trim()).filter(Boolean)
     const desc = extras.length ? name + ' Incl: ' + extras.join(', ') : name
-    lines.push([sl, brand, desc, Number(rate), g.qty || 1, Number(g.customerTotal || 0)].join('\t'))
+    lines.push([sl, brand, desc, Number(rate), g.qty || 1, lineGstPct(g.base), Number(g.customerTotal || 0)].join('\t'))
   }
   const optional = groups.filter(x => x.isOptional)
   if (optional.length) {
-    lines.push(['', '', 'Optional items', '', '', ''].join('\t'))
+    lines.push(['', '', 'Optional items', '', '', '', ''].join('\t'))
     for (const g of optional) {
       sl += 1
       const rate = g.unitCustomer != null ? g.unitCustomer : (g.qty ? Math.round((g.customerTotal / g.qty) * 100) / 100 : 0)
-      lines.push([sl, g.base.brand || '', (g.base.product_name || 'Product') + ' (optional)', Number(rate), g.qty || 1, Number(g.customerTotal || 0)].join('\t'))
+      lines.push([sl, g.base.brand || '', (g.base.product_name || 'Product') + ' (optional)', Number(rate), g.qty || 1, lineGstPct(g.base), Number(g.customerTotal || 0)].join('\t'))
     }
   }
   const charges = items.filter(it => it.line_type === 'charge')
   for (const c of charges) {
     sl += 1
     const amt = lineCustomerTotal(c)
-    lines.push([sl, '', c.product_name || c.charge_kind || 'Charge', Number(c.customer_price) || 0, Number(c.quantity) || 1, amt].join('\t'))
+    lines.push([sl, '', c.product_name || c.charge_kind || 'Charge', Number(c.customer_price) || 0, Number(c.quantity) || 1, lineGstPct(c), amt].join('\t'))
   }
   let total = 0
   for (const g of groups) total += Number(g.customerTotal) || 0
   for (const c of charges) total += lineCustomerTotal(c)
-  lines.push(['', '', 'Subtotal (ex-tax)', '', '', Math.round(total * 100) / 100].join('\t'))
+  const tax = quoteTaxSummary(items)
+  lines.push(['', '', 'Subtotal (ex-tax)', '', '', '', Math.round(tax.subtotal * 100) / 100].join('\t'))
+  for (const r of tax.rates) lines.push(['', '', 'GST @ ' + r.pct + '%', '', '', '', Math.round(r.tax)].join('\t'))
+  lines.push(['', '', 'Total tax', '', '', '', Math.round(tax.tax * 100) / 100].join('\t'))
+  lines.push(['', '', 'Total quotation value', '', '', '', Math.round(tax.grand * 100) / 100].join('\t'))
   return lines.join('\n')
 }
 

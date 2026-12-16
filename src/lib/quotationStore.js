@@ -215,7 +215,7 @@ export function formatQuoteForExcel(quote, { taxPct = DEFAULT_TAX_PCT } = {}) {
   const items = quote.quotation_items || []
   const groups = quoteGroups(items)
   const lines = []
-  lines.push(['SL No', 'Brand', 'Description', 'Rate', 'Qty', 'GST %', 'Amount'].join('\t'))
+  lines.push(['SL No', 'Brand', 'Description', 'Rate', 'Qty', 'GST %', 'Amount (ex-tax)'].join('\t'))
   let sl = 0
   for (const g of groups.filter(x => !x.isOptional)) {
     sl += 1
@@ -246,9 +246,10 @@ export function formatQuoteForExcel(quote, { taxPct = DEFAULT_TAX_PCT } = {}) {
   for (const c of charges) total += lineCustomerTotal(c)
   const tax = quoteTaxSummary(items)
   lines.push(['', '', 'Subtotal (ex-tax)', '', '', '', Math.round(tax.subtotal * 100) / 100].join('\t'))
-  for (const r of tax.rates) lines.push(['', '', 'GST @ ' + r.pct + '%', '', '', '', Math.round(r.tax)].join('\t'))
   lines.push(['', '', 'Total tax', '', '', '', Math.round(tax.tax * 100) / 100].join('\t'))
   lines.push(['', '', 'Total quotation value', '', '', '', Math.round(tax.grand * 100) / 100].join('\t'))
+  lines.push(['', '', 'Tax summary', '', '', '', ''].join('\t'))
+  for (const r of tax.rates) lines.push(['', '', 'GST @ ' + r.pct + '%', '', '', '', Math.round(r.tax)].join('\t'))
   return lines.join('\n')
 }
 

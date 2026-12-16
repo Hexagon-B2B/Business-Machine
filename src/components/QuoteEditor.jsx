@@ -157,6 +157,10 @@ export function QuoteEditor({
                 <MiniLabel>Customer rate</MiniLabel>
                 <input className="input" type="number" value={prod.customer_price ?? ''} onChange={e => setGroupCustomer(prod.id, e.target.value)} />
               </div>
+              <div>
+                <MiniLabel>GST %</MiniLabel>
+                <input className="input" type="number" placeholder="18" value={prod.gst_pct ?? ''} onChange={e => setItem(prod.id, 'gst_pct', e.target.value)} />
+              </div>
             </div>
             <div style={{ marginTop: 6, fontSize: 12, color: '#334155' }}>
               Package transfer ₹{(g.transferTotal || 0).toLocaleString('en-IN')}
@@ -233,6 +237,7 @@ export function QuoteEditor({
           <div key={ch.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10, marginBottom: 8, display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 8 }}>
             <input className="input" placeholder="Charge name" value={ch.product_name || ''} onChange={e => setItem(ch.id, 'product_name', e.target.value)} />
             <input className="input" type="number" placeholder="Amount" value={ch.customer_price ?? ''} onChange={e => setItem(ch.id, 'customer_price', e.target.value)} />
+            <input className="input" type="number" placeholder="GST % (18)" value={ch.gst_pct ?? ''} onChange={e => setItem(ch.id, 'gst_pct', e.target.value)} />
             <button type="button" className="btn" style={{ color: '#b91c1c' }} onClick={() => removeItem(ch.id)}>×</button>
           </div>
         )

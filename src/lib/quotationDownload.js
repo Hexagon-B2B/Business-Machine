@@ -6,7 +6,7 @@ import { getQuoteLogoUrl } from './brandLogo'
  * Professional A4 quotation PDF.
  * - Main body is captured once.
  * - Page breaks are calculated from actual row / block positions so no line item is ever cut mid-row.
- * - Payment + partners go on a clean last page.
+ * - Payment and partners follow the terms with spacing. They move to the next page only if they do not fit.
  */
 export async function downloadQuotePdf(quote, opts = {}) {
   const merged = {
@@ -69,12 +69,6 @@ export async function downloadQuotePdf(quote, opts = {}) {
       imageTimeout: 5000,
     }
 
-    const keep = doc.querySelector('.keep-block')
-    const footerNote = doc.querySelector('.doc-footer-note')
-
-    // Pass 1: main body only
-    if (keep) keep.style.display = 'none'
-    if (footerNote) footerNote.style.display = 'none'
     const canvasMain = await html2canvas(doc.body, captureOpts)
 
     // Collect safe break points from the live DOM (CSS pixels)
@@ -88,7 +82,7 @@ export async function downloadQuotePdf(quote, opts = {}) {
 
     // Prefer breaking after these blocks, never inside a row
     const breakAfter = []
-    doc.querySelectorAll('tr.item-row, .totals, .foot, .tc-block').forEach((el) => {
+    doc.querySelectorAll('tr.item-row, .totals, .foot, .tc-block, .pay-block, .partners').forEach((el) => {
       const top = cssTop(el)
       const bottom = top + el.offsetHeight
       breakAfter.push(Math.round(bottom * scaleY))
@@ -100,19 +94,6 @@ export async function downloadQuotePdf(quote, opts = {}) {
     }
     breakAfter.sort((a, b) => a - b)
     const safeCuts = [...new Set(breakAfter)].filter((y) => y > 40 && y < canvasMain.height - 20)
-
-    // Pass 2: payment + partners
-    let canvasPay = null
-    if (keep) {
-      const docEl = doc.querySelector('.doc')
-      Array.from(docEl ? docEl.children : []).forEach((el) => {
-        if (el !== keep) el.style.display = 'none'
-      })
-      keep.style.display = ''
-      keep.style.marginTop = '12px'
-      if (footerNote) footerNote.style.display = ''
-      canvasPay = await html2canvas(doc.body, captureOpts)
-    }
 
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
     const pageW = pdf.internal.pageSize.getWidth()
@@ -171,7 +152,6 @@ export async function downloadQuotePdf(quote, opts = {}) {
     }
 
     addCanvasSmart(canvasMain, { startNewPage: false })
-    if (canvasPay) addCanvasSmart(canvasPay, { startNewPage: true })
 
     pdf.save(safeName)
     try { host.remove() } catch (_) {}

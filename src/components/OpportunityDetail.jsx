@@ -196,6 +196,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       charge_kind: src.charge_kind || '',
       notes: src.notes || '',
       optionality: src.optionality === 'optional' ? 'optional' : 'mandatory',
+      gst_pct: src.gst_pct ?? '',
     }
   }
 

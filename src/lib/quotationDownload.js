@@ -6,7 +6,7 @@ import { getQuoteLogoUrl } from './brandLogo'
  * Professional A4 quotation PDF.
  * - Main body is captured once.
  * - Page breaks are calculated from actual row / block positions so no line item is ever cut mid-row.
- * - Payment and partners follow the terms with spacing. They move to the next page only if they do not fit.
+ * - Payment and partners stay together. They move to the next page only if the pair would be cut.
  */
 export async function downloadQuotePdf(quote, opts = {}) {
   const merged = {
@@ -82,11 +82,20 @@ export async function downloadQuotePdf(quote, opts = {}) {
 
     // Prefer breaking after these blocks, never inside a row
     const breakAfter = []
-    doc.querySelectorAll('tr.item-row, .totals, .foot, .tc-block, .pay-block, .partners').forEach((el) => {
+    doc.querySelectorAll('tr.item-row, .totals, .foot, .tc-block').forEach((el) => {
       const top = cssTop(el)
       const bottom = top + el.offsetHeight
       breakAfter.push(Math.round(bottom * scaleY))
     })
+    const keep = doc.querySelector('.keep-block')
+    let keepTop = 0
+    let keepBottom = 0
+    if (keep) {
+      keepTop = Math.round(cssTop(keep) * scaleY)
+      keepBottom = Math.round((cssTop(keep) + keep.offsetHeight) * scaleY)
+      breakAfter.push(keepTop)
+      breakAfter.push(keepBottom)
+    }
     const table = doc.querySelector('table.items')
     if (table) {
       const thead = table.querySelector('thead')
@@ -111,8 +120,8 @@ export async function downloadQuotePdf(quote, opts = {}) {
       if (startNewPage) pdf.addPage()
 
       if (imgH <= usableH + 1) {
-        const imgData = canvas.toDataURL('image/jpeg', 0.95)
-        pdf.addImage(imgData, 'JPEG', margin, margin, imgW, imgH, undefined, 'FAST')
+        const imgData = canvas.toDataURL('image/jpeg', 1)
+        pdf.addImage(imgData, 'JPEG', margin, margin, imgW, imgH, undefined, 'SLOW')
         return
       }
 
@@ -121,15 +130,19 @@ export async function downloadQuotePdf(quote, opts = {}) {
       while (start < canvas.height - 4) {
         let end = Math.min(start + pagePx, canvas.height)
         if (end < canvas.height - 4) {
-          let cut = end
-          for (let i = safeCuts.length - 1; i >= 0; i--) {
-            const c = safeCuts[i]
-            if (c > start + 80 && c <= end) {
-              cut = c
-              break
+          if (keepTop > start + 40 && keepTop < end && keepBottom > end) {
+            end = keepTop
+          } else {
+            let cut = end
+            for (let i = safeCuts.length - 1; i >= 0; i--) {
+              const c = safeCuts[i]
+              if (c > start + 80 && c <= end) {
+                cut = c
+                break
+              }
             }
+            end = cut
           }
-          end = cut
         }
         pages.push({ start, end })
         start = end
@@ -145,9 +158,9 @@ export async function downloadQuotePdf(quote, opts = {}) {
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height)
         ctx.drawImage(canvas, 0, p.start, canvas.width, sliceH, 0, 0, canvas.width, sliceH)
-        const imgData = sliceCanvas.toDataURL('image/jpeg', 0.95)
+        const imgData = sliceCanvas.toDataURL('image/jpeg', 1)
         const sliceMm = (sliceH / canvas.height) * imgH
-        pdf.addImage(imgData, 'JPEG', margin, margin, imgW, sliceMm, undefined, 'FAST')
+        pdf.addImage(imgData, 'JPEG', margin, margin, imgW, sliceMm, undefined, 'SLOW')
       })
     }
 

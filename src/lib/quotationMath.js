@@ -153,6 +153,36 @@ export function lineCustomerTotal(item) {
   return Math.round(q * p * 100) / 100
 }
 
+export function lineGstPct(item) {
+  if (!item) return DEFAULT_TAX_PCT
+  const raw = item.gst_pct
+  if (raw === '' || raw == null) return DEFAULT_TAX_PCT
+  const n = Number(raw)
+  return Number.isNaN(n) ? DEFAULT_TAX_PCT : n
+}
+
+export function quoteTaxSummary(items) {
+  const groups = quoteGroups(items)
+  const charges = (items || []).filter(it => it.line_type === 'charge')
+  let subtotal = 0
+  let tax = 0
+  const byRate = {}
+  function add(amt, pct) {
+    const t = Math.round(amt * pct) / 100
+    subtotal += amt
+    tax += t
+    const key = String(pct)
+    if (!byRate[key]) byRate[key] = { pct, taxable: 0, tax: 0 }
+    byRate[key].taxable += amt
+    byRate[key].tax += t
+  }
+  for (const g of groups) add(Number(g.customerTotal) || 0, lineGstPct(g.base))
+  for (const c of charges) add(lineCustomerTotal(c), lineGstPct(c))
+  subtotal = Math.round(subtotal * 100) / 100
+  tax = Math.round(tax * 100) / 100
+  return { subtotal, tax, grand: Math.round((subtotal + tax) * 100) / 100, rates: Object.values(byRate) }
+}
+
 export function quoteCustomerTotal(items) {
   const groups = quoteGroups(items)
   const productCust = groups.reduce((s, g) => s + (g.customerTotal || 0), 0)

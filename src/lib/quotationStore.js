@@ -2,7 +2,7 @@ import { supabase } from '../supabase'
 import { logActivity } from './activityLog'
 import {
   emptyItem, groupRollup, quoteGroups, quoteCustomerTotal, quoteTransferTotal, quoteMargin, customerQuoteNo,
-  normalizeItem, nextQuoteNo, companyInitials, indianFy, lineCustomerTotal, DEFAULT_TAX_PCT, quoteTaxSummary, lineGstPct,
+  normalizeItem, nextQuoteNo, companyInitials, indianFy, lineCustomerTotal, DEFAULT_TAX_PCT, quoteTaxSummary, lineGstPct, itemIdentity,
 } from './quotationMath'
 
 export async function loadQuotesForOpp(opportunityId) {
@@ -80,8 +80,19 @@ export async function saveQuotation(opts) {
       optionality: it.optionality === 'optional' ? 'optional' : 'mandatory',
       sort_order: i,
     }))
+    const newKeys = new Set(rowItems.map(itemIdentity).filter(Boolean))
+    const archive = Array.isArray(existing.removed_archive) ? existing.removed_archive.slice() : []
+    const archivedKeys = new Set(archive.map(itemIdentity))
+    for (const it of (existing.quotation_items || [])) {
+      const key = itemIdentity(it)
+      if (!key || !String(it.product_name || '').trim()) continue
+      if (newKeys.has(key) || archivedKeys.has(key)) continue
+      archive.push(it)
+      archivedKeys.add(key)
+    }
     const updated = {
       ...existing,
+      removed_archive: archive,
       validity_date: opts.validity_date || null,
       delivery_tat: opts.delivery_tat || null,
       payment_terms: opts.payment_terms || null,

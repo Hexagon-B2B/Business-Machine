@@ -252,11 +252,14 @@ export function normalizeItem(it) {
 /** Identity for matching a line across quote versions (ids change on revise). */
 export function itemIdentity(it) {
   if (!it) return ''
+  const spec = String(it.specification || '').replace(/\s+/g, ' ').trim().toLowerCase()
   return [
     String(it.line_type || 'product').toLowerCase(),
     String(it.product_name || '').trim().toLowerCase(),
     String(it.brand || '').trim().toLowerCase(),
     String(it.model_part_no || '').trim().toLowerCase(),
+    spec,
+    String(Number(it.quantity) || 1),
   ].join('|')
 }
 
@@ -279,22 +282,26 @@ export function removedItemsFromQuotes(quotes) {
   const latestKeys = new Set((latest.quotation_items || []).map(itemIdentity).filter(Boolean))
   const seen = new Set()
   const removed = []
+  function consider(it, q) {
+    if (!it) return
+    const key = itemIdentity(it)
+    if (!key || !String(it.product_name || '').trim()) return
+    if (latestKeys.has(key) || seen.has(key)) return
+    seen.add(key)
+    removed.push({
+      ...it,
+      _identity: key,
+      _from_quote: (q && q.quotation_no) || '',
+      _from_version: (q && q.version) || 1,
+      _from_quote_id: (q && q.id) || latest.id,
+    })
+  }
   const earlier = (quotes || []).filter(q => q && q.id !== latest.id)
   earlier.sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))
   for (const q of earlier) {
-    for (const it of (q.quotation_items || [])) {
-      const key = itemIdentity(it)
-      if (!key || key.endsWith('|||') && !String(it.product_name || '').trim()) continue
-      if (latestKeys.has(key) || seen.has(key)) continue
-      seen.add(key)
-      removed.push({
-        ...it,
-        _identity: key,
-        _from_quote: q.quotation_no || '',
-        _from_version: q.version || 1,
-        _from_quote_id: q.id,
-      })
-    }
+    for (const it of (q.quotation_items || [])) consider(it, q)
+    for (const it of (q.removed_archive || [])) consider(it, q)
   }
+  for (const it of (latest.removed_archive || [])) consider(it, latest)
   return removed
 }

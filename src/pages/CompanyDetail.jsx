@@ -5,6 +5,7 @@ import { canCreateActivity } from '../access'
 import CompanyDetailBody from './CompanyDetailBody'
 import CompanyDetailModals from './CompanyDetailModals'
 import OpportunityDetail from '../components/OpportunityDetail'
+import { emptyOppForm, createOppWithOptionalTask } from '../components/OpportunityShared'
 
 export default function CompanyDetail({ id, go, access }) {
   const [company, setCompany] = useState(null)
@@ -25,7 +26,7 @@ export default function CompanyDetail({ id, go, access }) {
   const [cForm, setCForm] = useState({ full_name: '', job_title: '', role: '', email: '', phone: '', phone_mobile_2: '', phone_landline: '', phone_extension: '', salutation: '' })
   const [tForm, setTForm] = useState({ title: '', description: '', priority: 'medium', due_at: '', contact_id: '' })
   const [mForm, setMForm] = useState({ type: 'call', subject: '', description: '', outcome: '', next_action: '', scheduled_at: '', status: 'open', contact_id: '' })
-  const [oForm, setOForm] = useState({ name: '', requirement: '', stage: 'requirement', deal_size: '', expected_close: '', next_action: '', next_action_due: '', solution: '', primary_contact_id: '' })
+  const [oForm, setOForm] = useState(() => emptyOppForm())
   const [editCompany, setEditCompany] = useState(null)
   const [editContact, setEditContact] = useState(null)
   const [editTask, setEditTask] = useState(null)
@@ -98,17 +99,11 @@ export default function CompanyDetail({ id, go, access }) {
   async function addOpp(e) {
     e.preventDefault()
     if (!canCreateActivity(access, company?.owner_id)) { alert('Only the Account Owner can create opportunities.'); return }
-    if (!(oForm.requirement || oForm.name || '').trim()) { showFlash('Requirement is required.'); return }
     setSaving(true)
-    const { error } = await supabase.from('opportunities').insert({
-      company_id: id, name: (oForm.name || oForm.requirement || '').trim(), stage: oForm.stage || 'requirement',
-      deal_size: oForm.deal_size ? Number(oForm.deal_size) : null, expected_close: oForm.expected_close || null,
-      primary_contact_id: oForm.primary_contact_id || null, pain_points: oForm.solution || null, state: 'active', owner_id: access?.userId || null,
-      metadata: { requirement: oForm.requirement || '', next_action: oForm.next_action || '', next_action_due: oForm.next_action_due || '' },
-    })
+    const { error } = await createOppWithOptionalTask({ ...oForm, company_id: id }, id)
     setSaving(false)
     if (error) showFlash(error.message)
-    else { setShowOpp(false); setOForm({ name: '', requirement: '', stage: 'requirement', deal_size: '', expected_close: '', next_action: '', next_action_due: '', solution: '', primary_contact_id: '' }); load() }
+    else { setShowOpp(false); setOForm(emptyOppForm()); load() }
   }
   async function updateLifecycle(val, notQualifiedReason) {
     const patch = { lifecycle_status: val }

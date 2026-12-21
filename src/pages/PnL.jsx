@@ -63,7 +63,7 @@ function softwareLines(opps) {
       out.push({
         company_name: company, rep: '', line_type: 'Sale', invoice_date: inv.invoice_date || '',
         invoice_no: inv.invoice_no || o.name || '', po_no: po, product: o.name || 'Won deal',
-        bill_amount: bill, tax_amount: 0, vendor: '', tp_rate: null, qty: 1,
+        bill_amount: bill, tax_amount: Math.round(bill * 0.18 * 100) / 100, vendor: '', tp_rate: null, qty: 1,
         expenses: transport + other, total_tp: null,
         final_profit: bill - transport - other,
         remarks: '', source: 'software', opportunity_id: o.id,
@@ -73,7 +73,7 @@ function softwareLines(opps) {
     }
     items.forEach((it, idx) => {
       const bill = lineCustomerTotal(it)
-      const gst = lineGstPct(it)
+      const gst = lineGstPct(it) || 18
       const tax = Math.round(bill * (gst / 100) * 100) / 100
       const tpTotal = lineTransferTotal(it)
       const isFirst = idx === 0
@@ -95,17 +95,18 @@ function softwareLines(opps) {
 }
 
 const thStyle = {
-  padding: '10px 8px',
+  padding: '6px 6px',
   fontWeight: 700,
   fontSize: 11,
   textTransform: 'uppercase',
   letterSpacing: '0.03em',
   position: 'sticky',
   top: 0,
-  background: '#f8fafc',
-  zIndex: 2,
-  borderBottom: '2px solid #e2e8f0',
+  background: '#f1f5f9',
+  zIndex: 6,
+  borderBottom: '1px solid #cbd5e1',
   whiteSpace: 'nowrap',
+  boxShadow: '0 1px 0 #e2e8f0',
 }
 
 export default function PnL({ go }) {
@@ -167,7 +168,10 @@ export default function PnL({ go }) {
     )
     const filteredManual = manual.filter(r => !softwareInvoices.has((r.invoice_no || '').trim()))
     const all = [
-      ...filteredManual.map(r => ({ ...r, source: r.source || 'manual', payment_status: r.payment_status || 'Pending', tax_amount: Number(r.tax_amount) || 0 })),
+      ...filteredManual.map(r => {
+        const bill = Number(r.bill_amount) || 0
+        return { ...r, source: r.source || 'manual', payment_status: r.payment_status || 'Pending', tax_amount: Math.round(bill * 0.18 * 100) / 100 }
+      }),
       ...software,
     ]
     const term = q.trim().toLowerCase()
@@ -345,28 +349,34 @@ export default function PnL({ go }) {
                   const other = g.lines.reduce((s, r) => s + (Number(r.other_cost) || 0), 0)
                   const profit = g.lines.reduce((s, r) => s + (Number(r.final_profit) || 0), 0)
                   const open = openInv === g.key
+                  const unpaid = (g.payment_status || 'Pending') !== 'Paid'
                   return (
                     <>
                       <tr
                         key={g.key}
-                        style={{ background: idx % 2 ? '#f8fafc' : '#fff', cursor: 'pointer', borderBottom: '1px solid #e2e8f0' }}
+                        style={{
+                          background: unpaid ? '#fee2e2' : (idx % 2 ? '#f8fafc' : '#fff'),
+                          color: unpaid ? '#7f1d1d' : 'inherit',
+                          cursor: 'pointer',
+                          borderBottom: '1px solid #e2e8f0',
+                        }}
                         onClick={() => setOpenInv(open ? '' : g.key)}
                       >
-                        <td style={{ padding: '8px' }}>{idx + 1}</td>
-                        <td style={{ padding: '8px', fontWeight: 600 }}>{g.company || '—'}</td>
-                        <td style={{ padding: '8px', fontWeight: 700 }}>{g.invoice_no}</td>
-                        <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{g.date || '—'}</td>
-                        <td style={{ padding: '8px' }}>{inr(bill)}</td>
-                        <td style={{ padding: '8px' }}>{inr(tax)}</td>
-                        <td style={{ padding: '8px', fontWeight: 700 }}>{inr(bill + tax)}</td>
-                        <td style={{ padding: '8px' }}>{inr(transport)}</td>
-                        <td style={{ padding: '8px' }}>{inr(other)}</td>
-                        <td style={{ padding: '8px', fontWeight: 700, color: profit < 0 ? '#b91c1c' : '#047857' }}>{inr(profit)}</td>
+                        <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{idx + 1}</td>
+                        <td style={{ padding: '5px 6px', fontWeight: 600, borderBottom: '1px solid #e2e8f0' }}>{g.company || '—'}</td>
+                        <td style={{ padding: '5px 6px', fontWeight: 700, borderBottom: '1px solid #e2e8f0' }}>{g.invoice_no}</td>
+                        <td style={{ padding: '5px 6px', whiteSpace: 'nowrap', borderBottom: '1px solid #e2e8f0' }}>{g.date || '—'}</td>
+                        <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{inr(bill)}</td>
+                        <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{inr(tax)}</td>
+                        <td style={{ padding: '5px 6px', fontWeight: 700, borderBottom: '1px solid #e2e8f0' }}>{inr(bill + tax)}</td>
+                        <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{inr(transport)}</td>
+                        <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{inr(other)}</td>
+                        <td style={{ padding: '5px 6px', fontWeight: 700, borderBottom: '1px solid #e2e8f0', color: unpaid ? '#7f1d1d' : (profit < 0 ? '#b91c1c' : '#047857') }}>{inr(profit)}</td>
                       </tr>
                       {open && (
                         <tr key={g.key + '-detail'}>
-                          <td colSpan={10} style={{ padding: 0, background: '#f1f5f9' }}>
-                            <div style={{ padding: '12px 16px', overflowX: 'auto' }}>
+                          <td colSpan={10} style={{ padding: 0, background: '#eef2ff', borderBottom: '1px solid #c7d2fe' }}>
+                            <div style={{ padding: '10px 14px', overflowX: 'auto', borderLeft: '3px solid #6366f1' }}>
                               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 10, fontSize: 12, alignItems: 'center' }}>
                                 <span style={{ fontWeight: 700, color: '#475569' }}>Line-item P&L {g.source === 'software' ? '(from Won)' : '(from import)'}</span>
                                 {g.po ? <span>PO: <strong>{g.po}</strong></span> : null}

@@ -10,6 +10,7 @@ import Tasks from './pages/Tasks'
 import MeetingsCalls from './pages/MeetingsCalls'
 import Opportunities from './pages/Opportunities'
 import Research from './pages/Research'
+import PnL from './pages/PnL'
 import Settings from './pages/Settings'
 import Trash from './pages/Trash'
 import { migrateAllQuoteNumbers } from './lib/quotations'
@@ -73,6 +74,7 @@ export default function App() {
     ['tasks', 'Tasks'],
     ['meetings', 'Meetings & Calls'],
     ['opportunities', 'Opportunities'],
+    ['pnl', 'P&L'],
     ['research', 'Research & Signals'],
     ['trash', 'Deleted items'],
     ['settings', 'Settings'],
@@ -139,6 +141,7 @@ export default function App() {
           {page === 'tasks' && <Tasks go={go} access={access} />}
           {page === 'meetings' && <MeetingsCalls go={go} access={access} />}
           {page === 'opportunities' && <Opportunities go={go} access={access} />}
+          {page === 'pnl' && <PnL go={go} />}
           {page === 'research' && <Research go={go} access={access} />}
           {page === 'trash' && <Trash go={go} access={access} />}
           {page === 'settings' && <Settings />}

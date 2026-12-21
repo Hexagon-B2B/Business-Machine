@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase'
 import { PageHead, Badge } from '../ui'
-import { latestActiveQuote, lineCustomerTotal, lineTransferTotal } from '../lib/quotations'
+import { latestActiveQuote, lineCustomerTotal, lineTransferTotal, lineGstPct } from '../lib/quotations'
 
 function inr(n) {
   const v = Number(n) || 0
@@ -30,8 +30,6 @@ function getMonth(dateStr) {
 }
 
 function classifyCosts(r) {
-  // Historical: put expenses into transport cost as requested.
-  // Software: use the pre-split transport_cost / other_cost from dispatches.
   if (r.source === 'software') {
     return {
       transport_cost: Number(r.transport_cost) || 0,
@@ -48,7 +46,7 @@ function softwareLines(opps) {
   const out = []
   for (const o of opps || []) {
     const meta = o.metadata || {}
-    const company = o.companies?.legal_name || o.companies?.name || ''
+    const company = o.companies?.name || o.companies?.legal_name || ''
     const po = meta.purchase_order_no || ''
     const invoices = Array.isArray(meta.invoices) && meta.invoices.length
       ? meta.invoices
@@ -61,12 +59,13 @@ function softwareLines(opps) {
     const other = dispatches.reduce((s, d) => s + (Number(d.other_cost) || 0), 0)
     const payment_status = meta.payment_status || 'Pending'
     if (!items.length) {
+      const bill = Number(o.deal_size) || 0
       out.push({
         company_name: company, rep: '', line_type: 'Sale', invoice_date: inv.invoice_date || '',
         invoice_no: inv.invoice_no || o.name || '', po_no: po, product: o.name || 'Won deal',
-        bill_amount: Number(o.deal_size) || 0, vendor: '', tp_rate: null, qty: 1,
+        bill_amount: bill, tax_amount: 0, vendor: '', tp_rate: null, qty: 1,
         expenses: transport + other, total_tp: null,
-        final_profit: (Number(o.deal_size) || 0) - transport - other,
+        final_profit: bill - transport - other,
         remarks: '', source: 'software', opportunity_id: o.id,
         transport_cost: transport, other_cost: other, payment_status,
       })
@@ -74,6 +73,8 @@ function softwareLines(opps) {
     }
     items.forEach((it, idx) => {
       const bill = lineCustomerTotal(it)
+      const gst = lineGstPct(it)
+      const tax = Math.round(bill * (gst / 100) * 100) / 100
       const tpTotal = lineTransferTotal(it)
       const isFirst = idx === 0
       const exp = isFirst ? transport + other : 0
@@ -81,7 +82,7 @@ function softwareLines(opps) {
         company_name: company, rep: '', line_type: it.line_type === 'charge' ? 'Charge' : 'Sale',
         invoice_date: inv.invoice_date || '', invoice_no: inv.invoice_no || o.name || '',
         po_no: po, product: [it.brand, it.product_name].filter(Boolean).join(' · ') || o.name,
-        bill_amount: bill, vendor: it.vendor || '', tp_rate: it.transfer_price, qty: it.quantity,
+        bill_amount: bill, tax_amount: tax, vendor: it.vendor || '', tp_rate: it.transfer_price, qty: it.quantity,
         expenses: exp, total_tp: tpTotal, final_profit: bill - tpTotal - exp,
         remarks: '', source: 'software', opportunity_id: o.id,
         transport_cost: isFirst ? transport : 0,
@@ -91,6 +92,20 @@ function softwareLines(opps) {
     })
   }
   return out
+}
+
+const thStyle = {
+  padding: '10px 8px',
+  fontWeight: 700,
+  fontSize: 11,
+  textTransform: 'uppercase',
+  letterSpacing: '0.03em',
+  position: 'sticky',
+  top: 0,
+  background: '#f8fafc',
+  zIndex: 2,
+  borderBottom: '2px solid #e2e8f0',
+  whiteSpace: 'nowrap',
 }
 
 export default function PnL({ go }) {
@@ -150,10 +165,9 @@ export default function PnL({ go }) {
     const softwareInvoices = new Set(
       software.map(r => (r.invoice_no || '').trim()).filter(Boolean)
     )
-    // Prefer software for any invoice that exists in Won software data
     const filteredManual = manual.filter(r => !softwareInvoices.has((r.invoice_no || '').trim()))
     const all = [
-      ...filteredManual.map(r => ({ ...r, source: r.source || 'manual', payment_status: r.payment_status || 'Pending' })),
+      ...filteredManual.map(r => ({ ...r, source: r.source || 'manual', payment_status: r.payment_status || 'Pending', tax_amount: Number(r.tax_amount) || 0 })),
       ...software,
     ]
     const term = q.trim().toLowerCase()
@@ -200,11 +214,17 @@ export default function PnL({ go }) {
     }
     let list = [...map.values()]
     list.sort((a, b) => {
+      const sum = (g, k) => g.lines.reduce((s, r) => s + (Number(r[k]) || 0), 0)
       let av, bv
       if (sortKey === 'invoice') { av = a.invoice_no; bv = b.invoice_no }
       else if (sortKey === 'company') { av = a.company; bv = b.company }
-      else if (sortKey === 'bill') { av = a.lines.reduce((s, r) => s + (Number(r.bill_amount) || 0), 0); bv = b.lines.reduce((s, r) => s + (Number(r.bill_amount) || 0), 0) }
-      else if (sortKey === 'profit') { av = a.lines.reduce((s, r) => s + (Number(r.final_profit) || 0), 0); bv = b.lines.reduce((s, r) => s + (Number(r.final_profit) || 0), 0) }
+      else if (sortKey === 'date') { av = a.date; bv = b.date }
+      else if (sortKey === 'bill') { av = sum(a, 'bill_amount'); bv = sum(b, 'bill_amount') }
+      else if (sortKey === 'tax') { av = sum(a, 'tax_amount'); bv = sum(b, 'tax_amount') }
+      else if (sortKey === 'total') { av = sum(a, 'bill_amount') + sum(a, 'tax_amount'); bv = sum(b, 'bill_amount') + sum(b, 'tax_amount') }
+      else if (sortKey === 'transport') { av = sum(a, 'transport_cost'); bv = sum(b, 'transport_cost') }
+      else if (sortKey === 'other') { av = sum(a, 'other_cost'); bv = sum(b, 'other_cost') }
+      else if (sortKey === 'profit') { av = sum(a, 'final_profit'); bv = sum(b, 'final_profit') }
       else { av = a.date; bv = b.date }
       if (typeof av === 'number' && typeof bv === 'number') return sortDir === 'asc' ? av - bv : bv - av
       const as = String(av || '').toLowerCase()
@@ -218,12 +238,12 @@ export default function PnL({ go }) {
 
   const totals = useMemo(() => rows.reduce((s, r) => {
     s.bill += Number(r.bill_amount) || 0
-    s.tp += Number(r.total_tp) || 0
+    s.tax += Number(r.tax_amount) || 0
     s.transport += Number(r.transport_cost) || 0
     s.other += Number(r.other_cost) || 0
     s.profit += Number(r.final_profit) || 0
     return s
-  }, { bill: 0, tp: 0, transport: 0, other: 0, profit: 0 }), [rows])
+  }, { bill: 0, tax: 0, transport: 0, other: 0, profit: 0 }), [rows])
 
   const fyOptions = useMemo(() => {
     const set = new Set()
@@ -246,7 +266,7 @@ export default function PnL({ go }) {
 
   function toggleSort(key) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortKey(key); setSortDir('desc') }
+    else { setSortKey(key); setSortDir(key === 'date' || key === 'profit' || key === 'bill' ? 'desc' : 'asc') }
   }
 
   function sortMark(key) {
@@ -254,18 +274,31 @@ export default function PnL({ go }) {
     return sortDir === 'asc' ? ' ↑' : ' ↓'
   }
 
+  const headers = [
+    { k: null, label: 'Sl No' },
+    { k: 'company', label: 'Company' },
+    { k: 'invoice', label: 'Invoice No' },
+    { k: 'date', label: 'Invoice Date' },
+    { k: 'bill', label: 'Amount (ex-tax)' },
+    { k: 'tax', label: 'Tax' },
+    { k: 'total', label: 'Total Invoice' },
+    { k: 'transport', label: 'Transport' },
+    { k: 'other', label: 'Other Cost' },
+    { k: 'profit', label: 'Total Profit' },
+  ]
+
   return (
-    <div style={{ padding: '20px 24px', maxWidth: 1400 }}>
-      <PageHead eyebrow="Finance" title="P&L" subtitle="Primary invoice summary. Expand any row for line-item P&L. Software Won data takes precedence over the year import for matching invoices. Returned and Free excluded." />
+    <div style={{ padding: '20px 24px', maxWidth: 1500 }}>
+      <PageHead eyebrow="Finance" title="P&L" subtitle="Invoice summary. Amounts are before tax (Excel is pre-tax). Expand a row for line items, PO and payment status. Software Won takes precedence on matching invoices." />
       {err && <div className="notice" style={{ marginBottom: 12, background: '#fffbeb', color: '#92400e' }}>{err}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10, marginBottom: 14 }}>
         {[
           ['Invoices', groups.length],
-          ['Invoice value', inr(totals.bill)],
-          ['Total TP', inr(totals.tp)],
+          ['Ex-tax', inr(totals.bill)],
+          ['Tax', inr(totals.tax)],
           ['Transport', inr(totals.transport)],
-          ['Other cost', inr(totals.other)],
-          ['Final profit', inr(totals.profit)],
+          ['Other', inr(totals.other)],
+          ['Profit', inr(totals.profit)],
         ].map(([k, v]) => (
           <div key={k} className="card" style={{ padding: 12 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>{k}</div>
@@ -274,7 +307,7 @@ export default function PnL({ go }) {
         ))}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
-        <input className="input" style={{ maxWidth: 280 }} placeholder="Search company, invoice, PO, product…" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="input" style={{ maxWidth: 280 }} placeholder="Search company, invoice, product…" value={q} onChange={e => setQ(e.target.value)} />
         <select className="input" style={{ maxWidth: 140, minHeight: 40 }} value={fy} onChange={e => setFy(e.target.value)}>
           {fyOptions.map(f => <option key={f} value={f}>{f === 'all' ? 'All FY' : f}</option>)}
         </select>
@@ -288,25 +321,26 @@ export default function PnL({ go }) {
         ))}
       </div>
       {loading ? <div className="loading">Loading…</div> : !groups.length ? <div className="empty">No P&L lines yet.</div> : (
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 980 }}>
+        <div className="card" style={{ overflow: 'hidden', padding: 0 }}>
+          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 280px)' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 1100 }}>
               <thead>
-                <tr style={{ background: '#f8fafc', color: '#475569', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em' }}>Sl No</th>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em', cursor: 'pointer' }} onClick={() => toggleSort('invoice')}>Invoice No / Company{sortMark('invoice')}</th>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em', cursor: 'pointer' }} onClick={() => toggleSort('bill')}>Total Invoice Value{sortMark('bill')}</th>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em' }}>Total Transfer Price</th>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em' }}>Other Cost</th>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em' }}>Transport Cost</th>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em', cursor: 'pointer' }} onClick={() => toggleSort('profit')}>Final Profit{sortMark('profit')}</th>
-                  <th style={{ padding: '10px 8px', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em' }}>Payment Status</th>
+                <tr style={{ color: '#475569', textAlign: 'left' }}>
+                  {headers.map(h => (
+                    <th
+                      key={h.label}
+                      style={{ ...thStyle, cursor: h.k ? 'pointer' : 'default' }}
+                      onClick={h.k ? () => toggleSort(h.k) : undefined}
+                    >
+                      {h.label}{h.k ? sortMark(h.k) : ''}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {groups.map((g, idx) => {
                   const bill = g.lines.reduce((s, r) => s + (Number(r.bill_amount) || 0), 0)
-                  const tp = g.lines.reduce((s, r) => s + (Number(r.total_tp) || 0), 0)
+                  const tax = g.lines.reduce((s, r) => s + (Number(r.tax_amount) || 0), 0)
                   const transport = g.lines.reduce((s, r) => s + (Number(r.transport_cost) || 0), 0)
                   const other = g.lines.reduce((s, r) => s + (Number(r.other_cost) || 0), 0)
                   const profit = g.lines.reduce((s, r) => s + (Number(r.final_profit) || 0), 0)
@@ -318,38 +352,42 @@ export default function PnL({ go }) {
                         style={{ background: idx % 2 ? '#f8fafc' : '#fff', cursor: 'pointer', borderBottom: '1px solid #e2e8f0' }}
                         onClick={() => setOpenInv(open ? '' : g.key)}
                       >
-                        <td style={{ padding: '10px 8px', fontWeight: 600 }}>{idx + 1}</td>
-                        <td style={{ padding: '10px 8px' }}>
-                          <div style={{ fontWeight: 700 }}>{g.invoice_no}</div>
-                          <div style={{ fontSize: 12, color: '#64748b' }}>{g.company}{g.po ? ` · PO ${g.po}` : ''}{g.date ? ` · ${g.date}` : ''}</div>
-                        </td>
-                        <td style={{ padding: '10px 8px', fontWeight: 700 }}>{inr(bill)}</td>
-                        <td style={{ padding: '10px 8px' }}>{inr(tp)}</td>
-                        <td style={{ padding: '10px 8px' }}>{inr(other)}</td>
-                        <td style={{ padding: '10px 8px' }}>{inr(transport)}</td>
-                        <td style={{ padding: '10px 8px', fontWeight: 700, color: profit < 0 ? '#b91c1c' : '#047857' }}>{inr(profit)}</td>
-                        <td style={{ padding: '10px 8px' }} onClick={e => e.stopPropagation()}>
-                          <select
-                            className="input"
-                            style={{ minHeight: 32, padding: '4px 8px', fontSize: 12, maxWidth: 120 }}
-                            value={g.payment_status || 'Pending'}
-                            disabled={savingPay === g.key}
-                            onChange={e => updatePayment(g, e.target.value)}
-                          >
-                            {paymentOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                          </select>
-                        </td>
+                        <td style={{ padding: '8px' }}>{idx + 1}</td>
+                        <td style={{ padding: '8px', fontWeight: 600 }}>{g.company || '—'}</td>
+                        <td style={{ padding: '8px', fontWeight: 700 }}>{g.invoice_no}</td>
+                        <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{g.date || '—'}</td>
+                        <td style={{ padding: '8px' }}>{inr(bill)}</td>
+                        <td style={{ padding: '8px' }}>{inr(tax)}</td>
+                        <td style={{ padding: '8px', fontWeight: 700 }}>{inr(bill + tax)}</td>
+                        <td style={{ padding: '8px' }}>{inr(transport)}</td>
+                        <td style={{ padding: '8px' }}>{inr(other)}</td>
+                        <td style={{ padding: '8px', fontWeight: 700, color: profit < 0 ? '#b91c1c' : '#047857' }}>{inr(profit)}</td>
                       </tr>
                       {open && (
                         <tr key={g.key + '-detail'}>
-                          <td colSpan={8} style={{ padding: 0, background: '#f1f5f9' }}>
+                          <td colSpan={10} style={{ padding: 0, background: '#f1f5f9' }}>
                             <div style={{ padding: '12px 16px', overflowX: 'auto' }}>
-                              <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 8 }}>Line-item P&L {g.source === 'software' ? '(from Won)' : '(from import)'}</div>
+                              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 10, fontSize: 12, alignItems: 'center' }}>
+                                <span style={{ fontWeight: 700, color: '#475569' }}>Line-item P&L {g.source === 'software' ? '(from Won)' : '(from import)'}</span>
+                                {g.po ? <span>PO: <strong>{g.po}</strong></span> : null}
+                                <span onClick={e => e.stopPropagation()}>
+                                  Payment:
+                                  <select
+                                    className="input"
+                                    style={{ minHeight: 28, padding: '2px 6px', fontSize: 12, maxWidth: 110, marginLeft: 6 }}
+                                    value={g.payment_status || 'Pending'}
+                                    disabled={savingPay === g.key}
+                                    onChange={e => updatePayment(g, e.target.value)}
+                                  >
+                                    {paymentOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                  </select>
+                                </span>
+                              </div>
                               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, background: '#fff' }}>
                                 <thead>
                                   <tr style={{ color: '#64748b', textAlign: 'left' }}>
-                                    {['Product', 'Vendor', 'Qty', 'Bill', 'TP', 'Transport', 'Other', 'Profit', 'Source'].map(h => (
-                                      <th key={h} style={{ padding: '6px 4px', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+                                    {['Product', 'Vendor', 'Qty', 'Bill (ex-tax)', 'Tax', 'TP', 'Transport', 'Other', 'Profit', 'Source'].map(h => (
+                                      <th key={h} style={{ padding: '6px 4px', borderBottom: '1px solid #e2e8f0', background: '#fff' }}>{h}</th>
                                     ))}
                                   </tr>
                                 </thead>
@@ -360,6 +398,7 @@ export default function PnL({ go }) {
                                       <td style={{ padding: '6px 4px' }}>{r.vendor || '—'}</td>
                                       <td style={{ padding: '6px 4px' }}>{r.qty ?? '—'}</td>
                                       <td style={{ padding: '6px 4px' }}>{inr(r.bill_amount)}</td>
+                                      <td style={{ padding: '6px 4px' }}>{inr(r.tax_amount)}</td>
                                       <td style={{ padding: '6px 4px' }}>{r.total_tp != null ? inr(r.total_tp) : '—'}</td>
                                       <td style={{ padding: '6px 4px' }}>{inr(r.transport_cost)}</td>
                                       <td style={{ padding: '6px 4px' }}>{inr(r.other_cost)}</td>

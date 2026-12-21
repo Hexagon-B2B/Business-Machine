@@ -98,8 +98,16 @@ select.input { appearance: auto; }
 .table { width: 100%; border-collapse: collapse; min-width: 640px; }
 .table th {
   text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
-  color: #64748b; padding: 5px 8px; border-bottom: 2px solid #cbd5e1;
-  background: #f8fafc; position: sticky; top: 0; z-index: 1; cursor: pointer; user-select: none; white-space: nowrap;
+  color: #64748b; padding: 5px 8px; border-bottom: 1px solid #cbd5e1;
+  background: #f8fafc; position: sticky; top: 0; z-index: 5;
+  cursor: pointer; user-select: none; white-space: nowrap;
+  box-shadow: 0 1px 0 #e2e8f0;
+}
+.table th, .table thead th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+  z-index: 5;
 }
 .table th:hover { color: #0f172a; }
 .table td { padding: 3px 8px; border-bottom: 1px solid #f1f5f9; font-size: 13px; vertical-align: middle; line-height: 1.2; white-space: nowrap; }

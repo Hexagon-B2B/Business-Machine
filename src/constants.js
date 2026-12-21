@@ -107,7 +107,7 @@ export const TASK_PRIORITY = ['low', 'medium', 'high']
 export const SIGNAL_TYPES = ['news', 'hiring', 'funding', 'expansion', 'tender', 'leadership', 'other']
 export const SIGNAL_REVIEW = ['pending', 'relevant', 'not_relevant', 'actioned']
 
-export const PAGE_SIZE = 25
+export const PAGE_SIZE = 500
 
 export const MISSING_COMPANY_FIELDS = [
   'website', 'email', 'industry', 'city', 'employee_count', 'gst_no', 'board_no',

@@ -361,10 +361,34 @@ export default function Opportunities({ go }) {
       }
       const tsv = buildWonInvoicesTsv(won)
       await navigator.clipboard.writeText(tsv)
-      setFlash(`Copied ${won.length} selected won deal(s) for Excel (PO + invoice per dispatch). Paste into your sheet.`)
-      setTimeout(() => setFlash(''), 4500)
+      setFlash(`Copied ${won.length} selected won deal(s) for Excel. Use Mark as copied when you have pasted them.`)
+      setTimeout(() => setFlash(''), 5000)
     } catch (e) {
       setErr(e.message || 'Could not copy won invoices')
+    }
+    setCopyBusy(false)
+  }
+
+  async function markSelectedCopied() {
+    const ids = Array.from(selectedIds)
+    if (!ids.length) { setFlash('Select one or more Won rows first.'); setTimeout(() => setFlash(''), 4000); return }
+    setCopyBusy(true)
+    try {
+      const { data, error } = await supabase.from('opportunities').select('id, stage, metadata').in('id', ids).neq('state', 'deleted')
+      if (error) throw error
+      const won = (data || []).filter(r => String(r.stage || '').toLowerCase() === 'won')
+      if (!won.length) { setFlash('None of the selected rows are Won.'); setTimeout(() => setFlash(''), 4000); setCopyBusy(false); return }
+      for (const r of won) {
+        const meta = { ...(r.metadata || {}), books_copied: true, books_copied_at: new Date().toISOString() }
+        const { error: upErr } = await supabase.from('opportunities').update({ metadata: meta }).eq('id', r.id)
+        if (upErr) throw upErr
+      }
+      setFlash(`Marked ${won.length} won deal(s) as copied.`)
+      setTimeout(() => setFlash(''), 4000)
+      setSelectedIds(new Set())
+      load()
+    } catch (e) {
+      setErr(e.message || 'Could not mark as copied')
     }
     setCopyBusy(false)
   }
@@ -416,6 +440,15 @@ export default function Opportunities({ go }) {
               title="Select rows in List, then copy for Excel"
             >
               {copyBusy ? 'Copying…' : `Copy selected won (${selectedIds.size})`}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={copyBusy || selectedIds.size === 0}
+              onClick={markSelectedCopied}
+              title="Manual mark after you have pasted the copy into your books"
+            >
+              Mark as copied
             </button>
             <button
               type="button"
@@ -487,6 +520,7 @@ export default function Opportunities({ go }) {
                 onClick={e => { e.stopPropagation(); go('company', r.company_id) }}>{r.companies.name}</button>
             ) : '—' },
             { key: 'stage', label: 'Stage', render: r => <Badge tone={stageTone(r.stage)}>{oppStageLabel(r.stage)}</Badge> },
+            { key: 'copied', label: 'Copied', render: r => r.metadata?.books_copied ? <Badge tone="green">Copied</Badge> : '—' },
             { key: 'value', label: 'Value', render: r => formatInr(displayValue(r)) },
             { key: 'close', label: 'Expected close', render: r => r.expected_close_date ? new Date(r.expected_close_date).toLocaleDateString() : '—' },
           ]}

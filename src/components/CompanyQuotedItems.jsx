@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { loadCompanyQuotedItems, customerQuoteNo } from '../lib/quotations'
+import { useState, useEffect, useMemo } from 'react'
+import { loadCompanyQuotedItems } from '../lib/quotations'
 import { oppStageLabel, oppStageTone } from '../constants'
 import { Badge } from '../ui'
 
@@ -10,6 +10,8 @@ export default function CompanyQuotedItems({ companyId, opportunities = [], onOp
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [sortKey, setSortKey] = useState('quote_date')
+  const [sortDir, setSortDir] = useState('desc')
 
   async function load() {
     if (!companyId) return
@@ -23,13 +25,58 @@ export default function CompanyQuotedItems({ companyId, opportunities = [], onOp
 
   useEffect(() => { load() }, [companyId])
 
+  function toggleSort(key) {
+    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
+    else {
+      setSortKey(key)
+      setSortDir(key === 'quote_date' || key === 'transfer_price' || key === 'customer_price' ? 'desc' : 'asc')
+    }
+  }
+
+  const sorted = useMemo(() => {
+    const list = [...rows]
+    list.sort((a, b) => {
+      let av = a?.[sortKey]
+      let bv = b?.[sortKey]
+      if (sortKey === 'stage') {
+        av = a.opportunity_stage || a.stage || ''
+        bv = b.opportunity_stage || b.stage || ''
+      }
+      if (av == null && bv == null) return 0
+      if (av == null) return 1
+      if (bv == null) return -1
+      if (typeof av === 'number' && typeof bv === 'number') return sortDir === 'asc' ? av - bv : bv - av
+      const as = String(av).toLowerCase()
+      const bs = String(bv).toLowerCase()
+      if (as < bs) return sortDir === 'asc' ? -1 : 1
+      if (as > bs) return sortDir === 'asc' ? 1 : -1
+      return 0
+    })
+    return list
+  }, [rows, sortKey, sortDir])
+
+  function mark(key) {
+    if (sortKey !== key) return ''
+    return sortDir === 'asc' ? ' ↑' : ' ↓'
+  }
+
+  const headers = [
+    { key: null, label: 'SL No', align: 'left' },
+    { key: 'quote_date', label: 'Date of quote', align: 'left' },
+    { key: 'product_name', label: 'Product description', align: 'left' },
+    { key: 'brand', label: 'Brand', align: 'left' },
+    { key: 'transfer_price', label: 'Transfer price / unit', align: 'right' },
+    { key: 'customer_price', label: 'Customer price / unit', align: 'right' },
+    { key: 'stage', label: 'Opportunity stage', align: 'left' },
+  ]
+
   return (
     <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
       <div style={{ padding: '12px 16px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Quoted items history</div>
           <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-            Products quoted across all deals for this company (excludes superseded quotes). Transfer price and customer rate for analysis.
+            Products quoted across all deals for this company (excludes superseded quotes). Click a header to sort.
           </div>
         </div>
         <button type="button" className="btn" style={{ fontSize: 12 }} disabled={loading} onClick={load}>
@@ -53,17 +100,19 @@ export default function CompanyQuotedItems({ companyId, opportunities = [], onOp
             </colgroup>
             <thead>
               <tr>
-                <th>SL No</th>
-                <th>Date of quote</th>
-                <th>Product description</th>
-                <th>Brand</th>
-                <th style={{ textAlign: 'right' }}>Transfer price / unit</th>
-                <th style={{ textAlign: 'right' }}>Customer price / unit</th>
-                <th>Opportunity stage</th>
+                {headers.map(h => (
+                  <th
+                    key={h.label}
+                    style={{ textAlign: h.align, cursor: h.key ? 'pointer' : 'default', position: 'sticky', top: 0, background: '#f8fafc', zIndex: 1 }}
+                    onClick={h.key ? () => toggleSort(h.key) : undefined}
+                  >
+                    {h.label}{h.key ? mark(h.key) : ''}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => {
+              {sorted.map((r, i) => {
                 const d = r.quote_date ? String(r.quote_date).slice(0, 10) : '—'
                 const stage = r.opportunity_stage || r.stage
                 return (
@@ -101,7 +150,7 @@ export default function CompanyQuotedItems({ companyId, opportunities = [], onOp
                   </tr>
                 )
               })}
-              {!rows.length && !loading && (
+              {!sorted.length && !loading && (
                 <tr>
                   <td colSpan={7} style={{ padding: 20, color: '#64748b', whiteSpace: 'normal' }}>
                     No quoted product lines yet for this company.

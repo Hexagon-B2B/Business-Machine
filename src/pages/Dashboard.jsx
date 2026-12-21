@@ -21,6 +21,7 @@ export default function Dashboard({ go }) {
   const [recentMeetings, setRecentMeetings] = useState([])
   const [dormant, setDormant] = useState([])
   const [dormantCount, setDormantCount] = useState(0)
+  const [pnlSummary, setPnlSummary] = useState(null)
   const [showDormant, setShowDormant] = useState(false)
   const [loading, setLoading] = useState(true)
   const [running, setRunning] = useState(false)
@@ -28,6 +29,21 @@ export default function Dashboard({ go }) {
   const [cfg, setCfg] = useState(() => getTriggerConfig())
   const [showCfg, setShowCfg] = useState(false)
   const [cfgMsg, setCfgMsg] = useState('')
+
+  useEffect(() => {
+    let on = true
+    ;(async () => {
+      const [{ data: lines }, { data: opps }] = await Promise.all([
+        supabase.from('pnl_lines').select('bill_amount, final_profit, invoice_no'),
+        supabase.from('opportunities').select('id, deal_size, metadata').eq('stage', 'won').neq('state', 'deleted'),
+      ])
+      const bill = (lines || []).reduce((n, r) => n + (Number(r.bill_amount) || 0), 0) + (opps || []).reduce((n, r) => n + (Number(r.deal_size) || 0), 0)
+      const profit = (lines || []).reduce((n, r) => n + (Number(r.final_profit) || 0), 0)
+      const invoices = new Set([...(lines || []).map(r => r.invoice_no).filter(Boolean), ...(opps || []).map(r => (r.metadata?.invoice_no || r.id))])
+      if (on) setPnlSummary({ bill, profit, invoices: invoices.size, won: (opps || []).length })
+    })()
+    return () => { on = false }
+  }, [])
 
   useEffect(() => { load() }, [])
 
@@ -322,6 +338,19 @@ export default function Dashboard({ go }) {
           </div>
         ))}
       </div>
+
+      {pnlSummary && (
+        <button type="button" className="card" onClick={() => go && go('pnl')} style={{ width: '100%', marginBottom: 14, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', textAlign: 'left', cursor: 'pointer', border: '1px solid #bbf7d0', background: '#f0fdf4' }}>
+          <span>
+            <span style={{ display: 'block', fontWeight: 800, color: '#065f46' }}>P&L · {pnlSummary.invoices} invoices · {pnlSummary.won} won in software</span>
+            <span style={{ display: 'block', fontSize: 12, color: '#047857', marginTop: 2 }}>Year import plus cases marked Won. Tap for the invoice sheet.</span>
+          </span>
+          <span style={{ textAlign: 'right', flexShrink: 0 }}>
+            <span style={{ display: 'block', fontWeight: 800 }}>₹{Number(pnlSummary.bill || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            <span style={{ display: 'block', fontSize: 12, color: '#047857' }}>Profit ₹{Number(pnlSummary.profit || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          </span>
+        </button>
+      )}
 
       {dormantCount > 0 && (
         <div className="card" style={{ marginBottom: 14, borderColor: '#fcd34d', background: '#fffbeb', overflow: 'hidden' }}>

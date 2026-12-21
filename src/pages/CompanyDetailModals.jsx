@@ -1,5 +1,6 @@
 import { Modal, Field, Actions, CompanySearchSelect } from '../ui'
 import { NOT_QUALIFIED_REASONS } from '../constants'
+import { OpportunityCreateFields } from '../components/OpportunityShared'
 
 export default function CompanyDetailModals(p) {
   const {
@@ -147,15 +148,9 @@ export default function CompanyDetailModals(p) {
       )}
 
       {showOpp && (
-        <Modal title="New opportunity" onClose={() => setShowOpp(false)} width={640}>
+        <Modal title="New opportunity" onClose={() => setShowOpp(false)} width={720}>
           <form onSubmit={addOpp}>
-            <Field label="Name"><input className="input" value={oForm.name} onChange={e => setOForm({ ...oForm, name: e.target.value })} /></Field>
-            <Field label="Requirement *"><textarea className="input" rows={2} required value={oForm.requirement} onChange={e => setOForm({ ...oForm, requirement: e.target.value })} /></Field>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <Field label="Stage"><select className="input" value={oForm.stage} onChange={e => setOForm({ ...oForm, stage: e.target.value })}><option value="requirement">Requirement</option><option value="qualification">Qualification</option><option value="discovery">Discovery</option><option value="solution">Solution</option><option value="quotation">Quotation</option><option value="negotiation">Negotiation</option><option value="decision">Decision</option></select></Field>
-              <Field label="Deal size estimate"><input className="input" type="number" value={oForm.deal_size} onChange={e => setOForm({ ...oForm, deal_size: e.target.value })} /></Field>
-            </div>
-            <Field label="Primary contact"><select className="input" value={oForm.primary_contact_id} onChange={e => setOForm({ ...oForm, primary_contact_id: e.target.value })}><option value="">—</option>{(contacts || []).map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></Field>
+            <OpportunityCreateFields form={{ ...oForm, company_id: oForm.company_id }} setForm={setOForm} contacts={contacts || []} />
             <Actions saving={saving} onCancel={() => setShowOpp(false)} label="Create opportunity" />
           </form>
         </Modal>

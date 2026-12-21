@@ -116,7 +116,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       next_action: row.next_action || null,
       next_action_due: row.next_action_due || null,
       solution: row.solution || null,
-      purchase_order_no: stageNorm === 'won' ? ((row.purchase_order_no || '').trim() || null) : (row.metadata?.purchase_order_no || null),
+      purchase_order_no: (stageNorm === 'won' || stageNorm === 'approved') ? ((row.purchase_order_no || '').trim() || null) : (row.metadata?.purchase_order_no || null),
       invoices: stageNorm === 'won'
         ? (row.invoices || []).filter(i => (i.invoice_no || '').trim() || i.invoice_date).map(i => ({ id: i.id, invoice_no: (i.invoice_no || '').trim(), invoice_date: i.invoice_date || null }))
         : (row.metadata?.invoices || []),
@@ -484,12 +484,12 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
             <div style={{ fontSize: 12, color: '#b45309', marginTop: 6 }}>No contacts on this company yet. Open the company and add a contact first.</div>
           )}
         </Field>
-        {stage === 'won' && (
+        {(stage === 'approved' || stage === 'won') && (
           <div style={{ marginTop: 8 }}>
-            <Field label="Purchase order no *">
-              <input className="input" required value={row.purchase_order_no || ''} onChange={e => setRow({ ...row, purchase_order_no: e.target.value })} />
+            <Field label={stage === 'won' ? 'Purchase order no *' : 'Purchase order no'}>
+              <input className="input" required={stage === 'won'} value={row.purchase_order_no || ''} onChange={e => setRow({ ...row, purchase_order_no: e.target.value })} placeholder={stage === 'approved' ? 'Optional on DC — enter if the PO has arrived' : ''} />
             </Field>
-            <div style={{ marginTop: 10 }}>
+            {stage === 'won' && <div style={{ marginTop: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>Invoices (one PO can have several)</div>
                 <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setRow(r => ({ ...r, invoices: [...(r.invoices || []), { id: 'inv_' + Math.random().toString(36).slice(2, 8), invoice_no: '', invoice_date: '' }] }))}>+ Add invoice</button>
@@ -505,7 +505,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                   <button type="button" className="btn" style={{ fontSize: 12, color: '#991b1b', marginBottom: 2 }} disabled={(row.invoices || []).length <= 1} onClick={() => setRow(r => ({ ...r, invoices: (r.invoices || []).filter(x => x.id !== inv.id) }))}>Remove</button>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>

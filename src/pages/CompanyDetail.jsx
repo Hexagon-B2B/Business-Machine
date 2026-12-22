@@ -49,7 +49,7 @@ export default function CompanyDetail({ id, go, access }) {
   const [nqReason, setNqReason] = useState('')
 
   useEffect(() => { if (id) load() }, [id])
-  function showFlash(msg) { setFlash(msg); setTimeout(() => setFlash(''), 4000) }
+  function showFlash(msg) { setFlash(msg); setTimeout(() => setFlash(''), 8000) }
 
   async function load() {
     setLoading(true); setLoadError('')
@@ -126,18 +126,24 @@ export default function CompanyDetail({ id, go, access }) {
     e.preventDefault(); setSaving(true)
     const empRaw = editCompany.employees
     const empVal = empRaw === '' || empRaw == null ? null : Number(empRaw)
+    const short = (editCompany.short_name || editCompany.name || '').trim()
     const payload = {
-      name: (editCompany.short_name || editCompany.name || '').trim(), legal_name: editCompany.legal_name || null,
-      short_name: editCompany.short_name || editCompany.name || null, address: editCompany.address || null,
+      name: short, legal_name: editCompany.legal_name || null,
+      short_name: short || null, address: editCompany.address || null,
       pincode: editCompany.pincode || null, city: editCompany.city || null, hq: editCompany.hq || null,
       country: editCompany.country || null, employee_count: empVal != null && !Number.isNaN(empVal) ? empVal : null,
       board_no: editCompany.board_no || null, website: editCompany.website || null, email: editCompany.email || null,
       gst_no: editCompany.gst || editCompany.gst_no || null, industry: editCompany.industry || null, notes: editCompany.notes || null,
       metadata: { ...(company.metadata || {}), locations: editCompany.locations || [] },
     }
-    const { error } = await supabase.from('companies').update(payload).eq('id', id)
+    let { error } = await supabase.from('companies').update(payload).eq('id', id)
+    if (error && /short_name|column/i.test(error.message || '')) {
+      const { short_name, ...rest } = payload
+      ;({ error } = await supabase.from('companies').update(rest).eq('id', id))
+    }
     setSaving(false)
-    if (error) showFlash(error.message); else { setEditCompany(null); load() }
+    if (error) showFlash('Could not save company: ' + error.message)
+    else { setEditCompany(null); showFlash('Company saved.'); load() }
   }
   async function saveContact(e) {
     e.preventDefault(); setSaving(true)

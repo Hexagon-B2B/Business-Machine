@@ -31,6 +31,7 @@ export default function Companies({ go, access }) {
   const [q, setQ] = useState('')
   const [lifecycle, setLifecycle] = useState('all')
   const [page, setPage] = useState(1)
+  const [selectedIds, setSelectedIds] = useState(new Set())
   const [sortKey, setSortKey] = useState('name')
   const [sortDir, setSortDir] = useState('asc')
   const [showCreate, setShowCreate] = useState(false)
@@ -169,6 +170,25 @@ export default function Companies({ go, access }) {
     { key: 'pipeline', label: 'Pipeline', render: r => { const n = r._act?.pipeline || 0; return <span style={{ fontWeight: n ? 600 : 400, color: n ? '#065f46' : '#94a3b8' }}>{formatInr(n)}</span> } },
   ]
 
+  function toggleSelect(id) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  function toggleSelectAll(rows, on) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      for (const r of rows) {
+        if (on) next.add(r.id)
+        else next.delete(r.id)
+      }
+      return next
+    })
+  }
+
   return (
     <div>
       <PageHead title="Companies" subtitle="Accounts you own or watch" actions={access?.canCreateCompany !== false && <button className="btn primary" onClick={() => setShowCreate(true)}>+ New company</button>} />
@@ -177,7 +197,16 @@ export default function Companies({ go, access }) {
         <input className="input" style={{ maxWidth: 280 }} placeholder="Search name, city, industry…" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />
         <FilterTabs value={lifecycle} onChange={v => { setLifecycle(v); setPage(1) }} options={[{ value: 'all', label: 'All' }, ...LIFECYCLE.map(s => ({ value: s, label: lifecycleLabel(s) }))]} />
       </div>
-      <DataTable columns={columns} rows={items} loading={loading} sortKey={sortKey} sortDir={sortDir} onSort={k => { setSortKey(k); setSortDir(d => sortKey === k && d === 'asc' ? 'desc' : 'asc') }} onRowClick={r => go('company', r.id)} page={page} total={total} pageSize={PAGE_SIZE} onPage={setPage} />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <button type="button" className="btn" disabled={!selectedIds.size} onClick={() => {
+          const first = items.find(r => selectedIds.has(r.id))
+          if (first) {
+            try { sessionStorage.setItem('hb2b_open_tab', 'research') } catch (e) {}
+            go('company', first.id)
+          }
+        }}>Research selected ({selectedIds.size})</button>
+      </div>
+      <DataTable selectable selectedIds={selectedIds} onToggleSelect={toggleSelect} onToggleSelectAll={toggleSelectAll} columns={columns} rows={items} loading={loading} sortKey={sortKey} sortDir={sortDir} onSort={k => { setSortKey(k); setSortDir(d => sortKey === k && d === 'asc' ? 'desc' : 'asc') }} onRowClick={r => go('company', r.id)} page={page} total={total} pageSize={PAGE_SIZE} onPage={setPage} />
 
       {showCreate && (
         <Modal title="New company" onClose={() => setShowCreate(false)} width={720}>

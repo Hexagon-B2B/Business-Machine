@@ -376,7 +376,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
           <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
             {opportunity?.companies?.name || opportunity?.companies?.legal_name || 'Company'}
           </div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>{oppStageLabel(stage)} · Deal details · Quotations</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{oppStageLabel(stage)} · Deal details · Quotations{(opportunity?.metadata?.deal_type === 'rental') ? ' · Rental (' + ({ monthly: 'Monthly', quarterly: 'Quarterly', half_year: 'Half year' }[opportunity.metadata.rental_cycle] || 'Monthly') + ')' : ''}</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn" onClick={openCopy}>Copy as new</button>

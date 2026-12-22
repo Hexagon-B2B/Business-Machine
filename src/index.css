@@ -94,12 +94,16 @@ select.input { appearance: auto; }
   scrollbar-width: thin;
 }
 .toolbar .btn { flex-shrink: 0; white-space: nowrap; }
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap {
+  overflow: auto;
+  max-height: calc(100vh - 220px);
+  -webkit-overflow-scrolling: touch;
+}
 .table { width: 100%; border-collapse: collapse; min-width: 640px; }
 .table th {
   text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
   color: #64748b; padding: 5px 8px; border-bottom: 1px solid #cbd5e1;
-  background: #f8fafc; position: sticky; top: 0; z-index: 5;
+  background: #f8fafc; position: sticky; top: 0; z-index: 6;
   cursor: pointer; user-select: none; white-space: nowrap;
   box-shadow: 0 1px 0 #e2e8f0;
 }

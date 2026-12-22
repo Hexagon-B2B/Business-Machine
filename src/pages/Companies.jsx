@@ -197,8 +197,9 @@ export default function Companies({ go, access }) {
         <input className="input" style={{ maxWidth: 280 }} placeholder="Search name, city, industry…" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />
         <FilterTabs value={lifecycle} onChange={v => { setLifecycle(v); setPage(1) }} options={[{ value: 'all', label: 'All' }, ...LIFECYCLE.map(s => ({ value: s, label: lifecycleLabel(s) }))]} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-        <button type="button" className="btn" disabled={!selectedIds.size} onClick={() => {
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 12, color: '#64748b' }}>Tick the box on a row to select. Then open Research.</div>
+        <button type="button" className="btn primary" disabled={!selectedIds.size} onClick={() => {
           const first = items.find(r => selectedIds.has(r.id))
           if (first) {
             try { sessionStorage.setItem('hb2b_open_tab', 'research') } catch (e) {}

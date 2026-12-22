@@ -92,13 +92,18 @@ function softwareLines(opps) {
   for (const o of opps || []) {
     const meta = o.metadata || {}
     const isRental = meta.deal_type === 'rental'
-    const invoices = Array.isArray(meta.invoices) && meta.invoices.length
-      ? meta.invoices
-      : [{ invoice_no: meta.invoice_no || '', invoice_date: meta.invoice_date || '' }]
+    const fromSchedule = Array.isArray(meta.billing_schedule)
+      ? meta.billing_schedule.filter(p => (p.invoice_no || '').trim()).map(p => ({ invoice_no: p.invoice_no, invoice_date: p.invoice_date || p.due || '' }))
+      : []
+    const invoices = fromSchedule.length
+      ? fromSchedule
+      : (Array.isArray(meta.invoices) && meta.invoices.length
+        ? meta.invoices
+        : [{ invoice_no: meta.invoice_no || '', invoice_date: meta.invoice_date || '' }])
     // Only invoices that have been generated (have a number) enter P&L.
     const generated = invoices.filter(i => (i.invoice_no || '').trim())
     if (isRental) {
-      // One P&L line per generated cycle invoice. Same PO. Pending cycles stay off P&L until invoiced.
+      // One P&L line per billed period. Same PO. To-bill periods stay off P&L.
       for (const inv of generated) pushOppLines(out, o, inv, true)
       continue
     }

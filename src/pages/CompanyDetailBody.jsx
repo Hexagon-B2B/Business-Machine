@@ -15,7 +15,7 @@ export default function CompanyDetailBody(p) {
     setShowContact, setEditingContactId, setCForm, setDupHints, setEditContact,
     setShowTask, setTForm, setShowMeeting, setMForm,
     setShowOpp, setOForm, openMove, restoreContact,
-    setEditTask, setEditMeeting, selectedOpp, setSelectedOpp,
+    setEditTask, setEditMeeting, selectedOpp, setSelectedOpp, load,
   } = p
 
   if (selectedOpp) {
@@ -80,7 +80,7 @@ export default function CompanyDetailBody(p) {
               ['City', company.city],
               ['Pincode', company.pincode],
               ['Country', company.country],
-              ['HQ', company.hq],
+              ['HQ', company.hq_location || company.hq],
               ['Employees', company.employee_count ?? company.employees],
               ['GST', company.gst_no || company.gst],
               ['Board Tele No', company.board_no],

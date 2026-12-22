@@ -352,18 +352,26 @@ export default function Settings() {
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16, maxWidth: 640 }}>
-        <h2 style={{ fontSize: 15, marginBottom: 8 }}>Project links</h2>
-        <p style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>Shortcuts stored in this browser (localStorage).</p>
-        <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px' }}>
+      <div className="card" style={{ marginBottom: 16, maxWidth: 720 }}>
+        <h2 style={{ fontSize: 15, marginBottom: 4 }}>Project links</h2>
+        <p style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>Shortcuts stored in this browser. Open, edit the label or URL, or remove.</p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
           {links.map(l => (
-            <li key={l.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-              <a href={l.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>{l.label}</a>
-              <span style={{ color: '#94a3b8', fontSize: 12, wordBreak: 'break-all' }}>{l.url}</span>
-              <button type="button" className="btn" style={{ fontSize: 11 }} onClick={() => removeLink(l.id)}>Remove</button>
-            </li>
+            <div key={l.id} style={{ display: 'grid', gridTemplateColumns: '140px 1fr auto auto', gap: 8, alignItems: 'center', padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10 }}>
+              <input className="input" style={{ minHeight: 36, fontWeight: 600 }} value={l.label} onChange={e => {
+                const next = links.map(x => x.id === l.id ? { ...x, label: e.target.value } : x)
+                setLinks(next); saveLinks(next)
+              }} />
+              <input className="input" style={{ minHeight: 36, fontSize: 13 }} value={l.url} onChange={e => {
+                const next = links.map(x => x.id === l.id ? { ...x, url: e.target.value } : x)
+                setLinks(next); saveLinks(next)
+              }} />
+              <a className="btn" href={l.url} target="_blank" rel="noreferrer" style={{ minHeight: 36, fontSize: 12 }}>Open</a>
+              <button type="button" className="btn" style={{ minHeight: 36, fontSize: 12 }} onClick={() => removeLink(l.id)}>Remove</button>
+            </div>
           ))}
-        </ul>
+          {!links.length && <div style={{ fontSize: 13, color: '#94a3b8' }}>No links yet.</div>}
+        </div>
         <form onSubmit={addLink} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div style={{ flex: 1, minWidth: 120 }}>
             <label className="label">Label</label>

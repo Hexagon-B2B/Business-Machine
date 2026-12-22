@@ -496,8 +496,8 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                 <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setRow(r => ({ ...r, invoices: [...(r.invoices || []), { id: 'inv_' + Math.random().toString(36).slice(2, 8), invoice_no: '', invoice_date: '', generated: false }] }))}>+ Add invoice</button>
               </div>
               {(row.metadata && row.metadata.deal_type === 'rental') && (
-                <div style={{ fontSize: 12, color: '#475569', marginBottom: 8, padding: '6px 8px', background: '#f8fafc', borderRadius: 6 }}>
-                  Each cycle is a separate invoice under the same PO. It enters P&L only after the invoice number is entered (generated). Mark the last one as the end bill when the rental is complete.
+                <div style={{ fontSize: 12, color: '#475569', marginBottom: 8, padding: '6px 8px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6 }}>
+                  Rental · {({ monthly: 'Monthly', quarterly: 'Quarterly', half_year: 'Half year' }[row.metadata.rental_cycle] || 'Monthly')}. Build the billing schedule from Rental billing in the left menu. Each billed period is its own P&L line under this PO. To-bill periods stay off P&L.
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
                     <input type="checkbox" checked={!!(row.metadata && row.metadata.rental_complete)} onChange={e => setRow(r => ({ ...r, metadata: { ...(r.metadata || {}), rental_complete: e.target.checked } }))} />
                     Complete end bill generated

@@ -15,7 +15,7 @@ export default function CompanyDetailBody(p) {
     setShowContact, setEditingContactId, setCForm, setDupHints, setEditContact,
     setShowTask, setTForm, setShowMeeting, setMForm,
     setShowOpp, setOForm, openMove, restoreContact,
-    setEditTask, setEditMeeting, selectedOpp, setSelectedOpp, load,
+    setEditTask, setEditMeeting, selectedOpp, setSelectedOpp,
   } = p
 
   if (selectedOpp) {

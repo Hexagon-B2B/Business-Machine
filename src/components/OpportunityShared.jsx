@@ -24,6 +24,8 @@ export function buildOppCreatePayload({ company_id, form }) {
       next_action: (form.next_action || '').trim() || null,
       next_action_due: form.next_action_due || null,
       solution: (form.solution || '').trim() || null,
+      deal_type: form.deal_type === 'rental' ? 'rental' : 'sale',
+      rental_cycle: form.deal_type === 'rental' ? (form.rental_cycle || 'monthly') : null,
     },
   }
 }
@@ -33,6 +35,7 @@ export function emptyOppForm() {
     company_id: '', name: '', stage: 'requirement', deal_size: '',
     expected_close_date: '', requirement_description: '', solution: '',
     next_action: '', next_action_due: '', primary_contact_id: '', lost_reason: '',
+    deal_type: 'sale', rental_cycle: 'monthly',
     validity_date: '', delivery_tat: '', payment_terms: '', transport_terms: '',
     quote_items: [emptyItem({ line_type: 'product' })],
   }
@@ -51,6 +54,23 @@ export function OpportunityCreateFields({ form, setForm, contacts = [] }) {
   return (
     <>
       <Field label="Name"><input className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <Field label="Type *">
+          <select className="input" value={form.deal_type || 'sale'} onChange={e => setForm({ ...form, deal_type: e.target.value })}>
+            <option value="sale">Sale</option>
+            <option value="rental">Rental</option>
+          </select>
+        </Field>
+        {(form.deal_type || 'sale') === 'rental' ? (
+          <Field label="Billing cycle *">
+            <select className="input" value={form.rental_cycle || 'monthly'} onChange={e => setForm({ ...form, rental_cycle: e.target.value })}>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+              <option value="half_year">Half year</option>
+            </select>
+          </Field>
+        ) : <div />}
+      </div>
       <Field label="Requirement *"><textarea className="input" required rows={3} value={form.requirement_description} onChange={e => setForm({ ...form, requirement_description: e.target.value })} /></Field>
       <Field label="Solution"><textarea className="input" rows={2} value={form.solution} onChange={e => setForm({ ...form, solution: e.target.value })} /></Field>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

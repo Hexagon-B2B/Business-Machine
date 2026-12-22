@@ -12,7 +12,7 @@ export default function CompanyDetailBody(p) {
     meetings, opps, ownerProfile, signals,
     tab, tabs, tasks, setTab, load,
     openEdit, openTransfer, onLifecycleChange,
-    setShowContact, setEditingContactId, setCForm, setDupHints,
+    setShowContact, setEditingContactId, setCForm, setDupHints, setEditContact,
     setShowTask, setTForm, setShowMeeting, setMForm,
     setShowOpp, setOForm, openMove, restoreContact,
     setEditTask, setEditMeeting, selectedOpp, setSelectedOpp, load,
@@ -63,27 +63,62 @@ export default function CompanyDetailBody(p) {
 
       {tab === 'overview' && (
         <div className="card" style={{ padding: 16 }}>
-          <div style={{ marginBottom: 12 }}>
-            <strong>Lifecycle</strong>
-            <select className="input" style={{ maxWidth: 280, marginLeft: 8 }} value={company.lifecycle_status || ''} onChange={e => onLifecycleChange(e.target.value)}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 13 }}>Lifecycle</strong>
+            <select className="input" style={{ maxWidth: 280, minHeight: 40 }} value={company.lifecycle_status || ''} onChange={e => onLifecycleChange(e.target.value)}>
               <option value="">—</option>
               {['prospect_no_contact','wishlist_1','wishlist_2','first_contact','spoc_identified','rfq_only','active','lost','not_qualified'].map(s => (
                 <option key={s} value={s}>{lifecycleLabel(s)}</option>
               ))}
             </select>
           </div>
-          <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
-            <div>City: {company.city || '—'} · Pincode: {company.pincode || '—'}</div>
-            <div>HQ: {company.hq || '—'} · Employees: {company.employee_count ?? company.employees ?? '—'}</div>
-            <div>GST: {company.gst_no || company.gst || '—'} · Website: {company.website || '—'}</div>
-            <div>Email: {company.email || '—'} · Board: {company.board_no || '—'}</div>
-            {company.notes && <div style={{ marginTop: 8 }}>Notes: {company.notes}</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+            {[
+              ['Short name', company.name],
+              ['Legal name', company.legal_name],
+              ['Industry', company.industry],
+              ['City', company.city],
+              ['Pincode', company.pincode],
+              ['Country', company.country],
+              ['HQ', company.hq],
+              ['Employees', company.employee_count ?? company.employees],
+              ['GST', company.gst_no || company.gst],
+              ['Board Tele No', company.board_no],
+              ['Email', company.email],
+              ['Website', company.website],
+            ].map(([label, val]) => (
+              <div key={label} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '8px 10px' }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2, wordBreak: 'break-word' }}>{val || '—'}</div>
+              </div>
+            ))}
           </div>
+          <div style={{ marginTop: 10, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Primary address</div>
+            <div style={{ fontSize: 13, marginTop: 2, whiteSpace: 'pre-wrap' }}>{company.address || '—'}</div>
+          </div>
+          {company.notes ? (
+            <div style={{ marginTop: 10, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: '8px 10px' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#92400e', textTransform: 'uppercase' }}>Notes</div>
+              <div style={{ fontSize: 13, marginTop: 2, whiteSpace: 'pre-wrap' }}>{company.notes}</div>
+            </div>
+          ) : null}
+          {Array.isArray(company.metadata?.locations) && company.metadata.locations.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6 }}>Additional locations</div>
+              {company.metadata.locations.map((loc, i) => (
+                <div key={i} style={{ fontSize: 12, color: '#334155', padding: '4px 0', borderTop: '1px solid #f1f5f9' }}>
+                  <strong>{loc.label || 'Location'}</strong>{loc.city ? ` · ${loc.city}` : ''}{loc.pincode ? ` · ${loc.pincode}` : ''}
+                  {loc.address ? <div style={{ color: '#64748b' }}>{loc.address}</div> : null}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {tab === 'contacts' && (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card table-wrap" style={{ padding: 0, maxHeight: "calc(100vh - 240px)", overflow: "auto" }}>
           <table className="table">
             <thead><tr><th>Name</th><th>Title</th><th>Phones</th><th>Email</th><th></th></tr></thead>
             <tbody>
@@ -94,7 +129,7 @@ export default function CompanyDetailBody(p) {
                   <td style={{ fontSize: 12 }}>{phoneLine(ct)}</td>
                   <td>{ct.email || '—'}</td>
                   <td>
-                    <button type="button" className="btn" style={{ fontSize: 11, marginRight: 4 }} onClick={() => { setEditingContactId(ct.id); setCForm({ full_name: ct.full_name, salutation: (ct.metadata && ct.metadata.salutation) || '', job_title: ct.job_title || '', role: ct.role || '', email: ct.email || '', phone: ct.phone || '', phone_mobile_2: ct.phone_mobile_2 || '', phone_landline: ct.phone_landline || '', phone_extension: ct.phone_extension || '', promo_opt_out: !!(ct.metadata && ct.metadata.promo_opt_out) }); setShowContact(true) }}>Edit</button>
+                    <button type="button" className="btn" style={{ fontSize: 11, marginRight: 4 }} onClick={() => setEditContact({ ...ct, salutation: (ct.metadata && ct.metadata.salutation) || '' })}>Edit</button>
                     <button type="button" className="btn" style={{ fontSize: 11 }} onClick={() => openMove(ct)}>Move</button>
                   </td>
                 </tr>
@@ -117,7 +152,7 @@ export default function CompanyDetailBody(p) {
       )}
 
       {tab === 'tasks' && (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card table-wrap" style={{ padding: 0, maxHeight: "calc(100vh - 240px)", overflow: "auto" }}>
           <table className="table">
             <thead><tr><th>Title</th><th>Status</th><th>Due</th><th></th></tr></thead>
             <tbody>
@@ -136,7 +171,7 @@ export default function CompanyDetailBody(p) {
       )}
 
       {tab === 'meetings' && (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card table-wrap" style={{ padding: 0, maxHeight: "calc(100vh - 240px)", overflow: "auto" }}>
           <table className="table">
             <thead><tr><th>Type</th><th>Subject</th><th>When</th><th></th></tr></thead>
             <tbody>
@@ -155,7 +190,7 @@ export default function CompanyDetailBody(p) {
       )}
 
       {tab === 'opps' && (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card table-wrap" style={{ padding: 0, maxHeight: "calc(100vh - 240px)", overflow: "auto" }}>
           <table className="table">
             <thead><tr><th>Opportunity</th><th>Stage</th><th>Value</th></tr></thead>
             <tbody>
@@ -173,7 +208,9 @@ export default function CompanyDetailBody(p) {
       )}
 
       {tab === 'quoted' && <CompanyQuotedItems companyId={id} opportunities={opps} onOpenOpportunity={setSelectedOpp} />}
-      {tab === 'research' && <ResearchDraft company={company} onSaved={load} />}
+      {tab === 'research' && (
+        company ? <ResearchDraft company={company} onSaved={load} /> : <div className="empty">No company loaded.</div>
+      )}
     </div>
   )
 }

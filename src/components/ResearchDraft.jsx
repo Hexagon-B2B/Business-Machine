@@ -104,7 +104,7 @@ export default function ResearchDraft({ company, onSaved }) {
     setMsg('')
     try {
       const updates = {}
-      const COL = { employees: 'employee_count', gst: 'gst_no' }
+      const COL = { employees: 'employee_count', gst: 'gst_no', hq: 'hq_location' }
       for (const [key] of FIELDS) {
         if (!picked[key] || !draft.fields?.[key]?.suggested) continue
         const col = COL[key] || key

@@ -327,13 +327,13 @@ export default function PnL({ go }) {
       {loading ? <div className="loading">Loading…</div> : !groups.length ? <div className="empty">No P&L lines yet.</div> : (
         <div className="card" style={{ overflow: 'hidden', padding: 0 }}>
           <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 280px)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 1100 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 900, tableLayout: 'fixed' }}>
               <thead>
                 <tr style={{ color: '#475569', textAlign: 'left' }}>
                   {headers.map(h => (
                     <th
                       key={h.label}
-                      style={{ ...thStyle, cursor: h.k ? 'pointer' : 'default' }}
+                      style={{ ...thStyle, cursor: h.k ? 'pointer' : 'default', width: h.k === 'company' ? 140 : (h.k === 'invoice' ? 160 : undefined), maxWidth: h.k === 'company' ? 140 : undefined }}
                       onClick={h.k ? () => toggleSort(h.k) : undefined}
                     >
                       {h.label}{h.k ? sortMark(h.k) : ''}
@@ -363,8 +363,8 @@ export default function PnL({ go }) {
                         onClick={() => setOpenInv(open ? '' : g.key)}
                       >
                         <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{idx + 1}</td>
-                        <td style={{ padding: '5px 6px', fontWeight: 600, borderBottom: '1px solid #e2e8f0' }}>{g.company || '—'}</td>
-                        <td style={{ padding: '5px 6px', fontWeight: 700, borderBottom: '1px solid #e2e8f0' }}>{g.invoice_no}</td>
+                        <td style={{ padding: '5px 6px', fontWeight: 600, borderBottom: '1px solid #e2e8f0', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={g.company || ''}>{g.company || '—'}</td>
+                        <td style={{ padding: '5px 6px', fontWeight: 700, borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{g.invoice_no}</td>
                         <td style={{ padding: '5px 6px', whiteSpace: 'nowrap', borderBottom: '1px solid #e2e8f0' }}>{g.date || '—'}</td>
                         <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{inr(bill)}</td>
                         <td style={{ padding: '5px 6px', borderBottom: '1px solid #e2e8f0' }}>{inr(tax)}</td>
@@ -379,6 +379,7 @@ export default function PnL({ go }) {
                             <div style={{ padding: '10px 14px', overflowX: 'auto', borderLeft: '3px solid #6366f1' }}>
                               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 10, fontSize: 12, alignItems: 'center' }}>
                                 <span style={{ fontWeight: 700, color: '#475569' }}>Line-item P&L {g.source === 'software' ? '(from Won)' : '(from import)'}</span>
+                                <span>Company: <strong>{g.company || '—'}</strong></span>
                                 {g.po ? <span>PO: <strong>{g.po}</strong></span> : null}
                                 <span onClick={e => e.stopPropagation()}>
                                   Payment:

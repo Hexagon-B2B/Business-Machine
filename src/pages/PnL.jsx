@@ -42,34 +42,29 @@ function classifyCosts(r) {
   }
 }
 
-function softwareLines(opps) {
-  const out = []
-  for (const o of opps || []) {
-    const meta = o.metadata || {}
-    const company = o.companies?.name || o.companies?.legal_name || ''
-    const po = meta.purchase_order_no || ''
-    const invoices = Array.isArray(meta.invoices) && meta.invoices.length
-      ? meta.invoices
-      : [{ invoice_no: meta.invoice_no || '', invoice_date: meta.invoice_date || '' }]
-    const inv = invoices.find(i => (i.invoice_no || '').trim()) || invoices[0] || {}
-    const quote = latestActiveQuote(meta.quotes || [])
-    const items = (quote?.quotation_items || []).filter(it => (it.line_type || 'product') !== 'upgrade')
-    const dispatches = meta.dispatches || []
-    const transport = dispatches.reduce((s, d) => s + (Number(d.transport_cost) || 0), 0)
-    const other = dispatches.reduce((s, d) => s + (Number(d.other_cost) || 0), 0)
-    const payment_status = meta.payment_status || 'Pending'
-    if (!items.length) {
+function pushOppLines(out, o, inv, isRental) {
+  const meta = o.metadata || {}
+  const company = o.companies?.name || o.companies?.legal_name || ''
+  const po = meta.purchase_order_no || ''
+  const quote = latestActiveQuote(meta.quotes || [])
+  const items = (quote?.quotation_items || []).filter(it => (it.line_type || 'product') !== 'upgrade')
+  const dispatches = meta.dispatches || []
+  const transport = dispatches.reduce((s, d) => s + (Number(d.transport_cost) || 0), 0)
+  const other = dispatches.reduce((s, d) => s + (Number(d.other_cost) || 0), 0)
+  const payment_status = meta.payment_status || 'Pending'
+  const cycle = isRental ? ({ monthly: 'Monthly', quarterly: 'Quarterly', half_year: 'Half year' }[meta.rental_cycle] || 'Rental') : ''
+  if (!items.length) {
       const bill = Number(o.deal_size) || 0
       out.push({
         company_name: company, rep: '', line_type: 'Sale', invoice_date: inv.invoice_date || '',
-        invoice_no: inv.invoice_no || o.name || '', po_no: po, product: o.name || 'Won deal',
+        invoice_no: inv.invoice_no || o.name || '', po_no: po, product: (isRental ? ('Rental · ' + (cycle || '') + ' · ') : '') + (o.name || 'Won deal'),
         bill_amount: bill, tax_amount: Math.round(bill * 0.18 * 100) / 100, vendor: '', tp_rate: null, qty: 1,
         expenses: transport + other, total_tp: null,
         final_profit: bill - transport - other,
         remarks: '', source: 'software', opportunity_id: o.id,
         transport_cost: transport, other_cost: other, payment_status,
       })
-      continue
+      return
     }
     items.forEach((it, idx) => {
       const bill = lineCustomerTotal(it)
@@ -81,7 +76,7 @@ function softwareLines(opps) {
       out.push({
         company_name: company, rep: '', line_type: it.line_type === 'charge' ? 'Charge' : 'Sale',
         invoice_date: inv.invoice_date || '', invoice_no: inv.invoice_no || o.name || '',
-        po_no: po, product: [it.brand, it.product_name].filter(Boolean).join(' · ') || o.name,
+        po_no: po, product: (isRental ? ('Rental · ' + (cycle || '') + ' · ') : '') + ([it.brand, it.product_name].filter(Boolean).join(' · ') || o.name),
         bill_amount: bill, tax_amount: tax, vendor: it.vendor || '', tp_rate: it.transfer_price, qty: it.quantity,
         expenses: exp, total_tp: tpTotal, final_profit: bill - tpTotal - exp,
         remarks: '', source: 'software', opportunity_id: o.id,
@@ -90,6 +85,25 @@ function softwareLines(opps) {
         payment_status,
       })
     })
+}
+
+function softwareLines(opps) {
+  const out = []
+  for (const o of opps || []) {
+    const meta = o.metadata || {}
+    const isRental = meta.deal_type === 'rental'
+    const invoices = Array.isArray(meta.invoices) && meta.invoices.length
+      ? meta.invoices
+      : [{ invoice_no: meta.invoice_no || '', invoice_date: meta.invoice_date || '' }]
+    // Only invoices that have been generated (have a number) enter P&L.
+    const generated = invoices.filter(i => (i.invoice_no || '').trim())
+    if (isRental) {
+      // One P&L line per generated cycle invoice. Same PO. Pending cycles stay off P&L until invoiced.
+      for (const inv of generated) pushOppLines(out, o, inv, true)
+      continue
+    }
+    const inv = generated[0] || invoices[0] || {}
+    pushOppLines(out, o, inv, false)
   }
   return out
 }
@@ -130,7 +144,7 @@ export default function PnL({ go }) {
     setErr('')
     const [{ data: lines, error: lineErr }, { data: opps, error: oppErr }] = await Promise.all([
       supabase.from('pnl_lines').select('*').order('invoice_date', { ascending: false }),
-      supabase.from('opportunities').select('id, name, stage, deal_size, metadata, companies(name, legal_name)').eq('stage', 'won').neq('state', 'deleted'),
+      supabase.from('opportunities').select('id, name, stage, deal_size, metadata, companies(name, legal_name)').or('stage.eq.won,metadata->>deal_type.eq.rental').neq('state', 'deleted'),
     ])
     if (lineErr && !/pnl_lines|does not exist|schema cache/i.test(lineErr.message || '')) setErr(lineErr.message)
     if (lineErr && /pnl_lines|does not exist|schema cache/i.test(lineErr.message || '')) {

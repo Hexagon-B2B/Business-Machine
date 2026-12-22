@@ -120,7 +120,7 @@ export default function CompanyDetail({ id, go, access }) {
   function onLifecycleChange(val) { if (val === 'not_qualified') { setNqOpen(true); return } updateLifecycle(val) }
   async function saveNotQualified(e) { e.preventDefault(); if (!nqReason) { showFlash('Select a reason.'); return } updateLifecycle('not_qualified', nqReason) }
   function openEdit() {
-    setEditCompany({ ...company, employees: company.employee_count ?? company.employees ?? '', gst: company.gst_no || company.gst || '', locations: (company.metadata && company.metadata.locations) || [] })
+    setEditCompany({ ...company, hq: company.hq_location || company.hq || '', employees: company.employee_count ?? company.employees ?? '', gst: company.gst_no || company.gst || '', locations: (company.metadata && company.metadata.locations) || [] })
   }
   async function saveCompany(e) {
     e.preventDefault(); setSaving(true)
@@ -130,16 +130,21 @@ export default function CompanyDetail({ id, go, access }) {
     const payload = {
       name: short, legal_name: editCompany.legal_name || null,
       short_name: short || null, address: editCompany.address || null,
-      pincode: editCompany.pincode || null, city: editCompany.city || null, hq: editCompany.hq || null,
+      pincode: editCompany.pincode || null, city: editCompany.city || null,
+      hq_location: editCompany.hq || editCompany.hq_location || null,
       country: editCompany.country || null, employee_count: empVal != null && !Number.isNaN(empVal) ? empVal : null,
       board_no: editCompany.board_no || null, website: editCompany.website || null, email: editCompany.email || null,
       gst_no: editCompany.gst || editCompany.gst_no || null, industry: editCompany.industry || null, notes: editCompany.notes || null,
-      metadata: { ...(company.metadata || {}), locations: editCompany.locations || [] },
+      metadata: { ...(company.metadata || {}), locations: editCompany.locations || [], hq: editCompany.hq || null },
     }
     let { error } = await supabase.from('companies').update(payload).eq('id', id)
-    if (error && /short_name|column/i.test(error.message || '')) {
-      const { short_name, ...rest } = payload
-      ;({ error } = await supabase.from('companies').update(rest).eq('id', id))
+    // Strip any column the database does not have and retry, so a missing optional field never blocks the save.
+    for (let i = 0; error && i < 6 && /column|schema cache|not found/i.test(error.message || ''); i++) {
+      const m = (error.message || '').match(/['"]([a-z_]+)['"]/i)
+      const bad = m && m[1]
+      if (!bad || !(bad in payload) || bad === 'metadata') break
+      delete payload[bad]
+      ;({ error } = await supabase.from('companies').update(payload).eq('id', id))
     }
     setSaving(false)
     if (error) showFlash('Could not save company: ' + error.message)

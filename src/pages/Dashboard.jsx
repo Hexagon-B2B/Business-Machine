@@ -22,6 +22,8 @@ export default function Dashboard({ go }) {
   const [dormant, setDormant] = useState([])
   const [dormantCount, setDormantCount] = useState(0)
   const [pnlSummary, setPnlSummary] = useState(null)
+  const [rentalDue, setRentalDue] = useState([])
+  const [rentalEnding, setRentalEnding] = useState([])
   const [showDormant, setShowDormant] = useState(false)
   const [loading, setLoading] = useState(true)
   const [running, setRunning] = useState(false)
@@ -69,6 +71,32 @@ export default function Dashboard({ go }) {
     setScheduled((tasksUser.data || []).filter(t => t.source !== 'trigger' && t.source !== 'research').slice(0, 8))
     setTriggerWork(tasksTrig.data || [])
     setRecentMeetings(meets.data || [])
+
+    const { data: rentals } = await supabase
+      .from('opportunities')
+      .select('id, name, metadata, companies(name)')
+      .eq('metadata->>deal_type', 'rental')
+      .neq('state', 'deleted')
+    const dueSoon = []
+    const ending = []
+    const todayD = new Date()
+    for (const r of rentals || []) {
+      const meta = r.metadata || {}
+      const sched = meta.billing_schedule || []
+      const openP = sched.filter(p => !(p.invoice_no || '').trim() && p.due).sort((a, b) => a.due.localeCompare(b.due))
+      const next = openP[0]
+      if (next) {
+        const d = Math.round((new Date(next.due).getTime() - todayD.getTime()) / 86400000)
+        if (d <= 7) dueSoon.push({ id: r.id, name: r.name, company: r.companies?.name || '', due: next.due, days: d })
+      }
+      const end = meta.billing_end || (sched.length ? sched[sched.length - 1].due : '')
+      if (end && !meta.rental_complete) {
+        const d = Math.round((new Date(end).getTime() - todayD.getTime()) / 86400000)
+        if (d <= 30) ending.push({ id: r.id, name: r.name, company: r.companies?.name || '', end, days: d })
+      }
+    }
+    setRentalDue(dueSoon)
+    setRentalEnding(ending)
 
     const sixMonthsAgo = new Date()
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6)
@@ -350,6 +378,25 @@ export default function Dashboard({ go }) {
             <span style={{ display: 'block', fontSize: 12, color: '#047857' }}>Profit ₹{Number(pnlSummary.profit || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
           </span>
         </button>
+      )}
+
+      {(rentalDue.length > 0 || rentalEnding.length > 0) && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, marginBottom: 14 }}>
+          {rentalDue.length > 0 && (
+            <button type="button" className="card" onClick={() => go && go('rental')} style={{ padding: '14px 16px', textAlign: 'left', cursor: 'pointer', border: '2px solid #f59e0b', background: '#fff7ed' }}>
+              <div style={{ fontSize: 28, fontWeight: 900, color: '#b45309', lineHeight: 1 }}>{rentalDue.length}</div>
+              <div style={{ fontWeight: 800, color: '#9a3412', marginTop: 4 }}>Rental bills due</div>
+              <div style={{ fontSize: 12, color: '#9a3412' }}>Within 7 days or overdue. Tap to open the schedule.</div>
+            </button>
+          )}
+          {rentalEnding.length > 0 && (
+            <button type="button" className="card" onClick={() => go && go('rental')} style={{ padding: '14px 16px', textAlign: 'left', cursor: 'pointer', border: '2px solid #7c3aed', background: '#f5f3ff' }}>
+              <div style={{ fontSize: 28, fontWeight: 900, color: '#6d28d9', lineHeight: 1 }}>{rentalEnding.length}</div>
+              <div style={{ fontWeight: 800, color: '#5b21b6', marginTop: 4 }}>Rentals ending</div>
+              <div style={{ fontSize: 12, color: '#5b21b6' }}>Within 30 days. Same rate or new rate agreement.</div>
+            </button>
+          )}
+        </div>
       )}
 
       {dormantCount > 0 && (

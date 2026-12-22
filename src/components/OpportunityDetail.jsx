@@ -117,9 +117,10 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       next_action_due: row.next_action_due || null,
       solution: row.solution || null,
       purchase_order_no: (stageNorm === 'won' || stageNorm === 'approved' || stageNorm === 'confirmed') ? ((row.purchase_order_no || '').trim() || null) : (row.metadata?.purchase_order_no || null),
-      invoices: stageNorm === 'won'
-        ? (row.invoices || []).filter(i => (i.invoice_no || '').trim() || i.invoice_date).map(i => ({ id: i.id, invoice_no: (i.invoice_no || '').trim(), invoice_date: i.invoice_date || null }))
+      invoices: (stageNorm === 'won' || row.metadata?.deal_type === 'rental')
+        ? (row.invoices || []).filter(i => (i.invoice_no || '').trim() || i.invoice_date).map(i => ({ id: i.id, invoice_no: (i.invoice_no || '').trim(), invoice_date: i.invoice_date || null, generated: !!(i.invoice_no || '').trim() }))
         : (row.metadata?.invoices || []),
+      rental_complete: row.metadata?.deal_type === 'rental' ? !!row.metadata?.rental_complete : (row.metadata?.rental_complete || false),
       invoice_no: stageNorm === 'won' ? (((row.invoices || []).find(i => (i.invoice_no || '').trim()) || {}).invoice_no || (row.invoice_no || '')).trim() || null : (row.metadata?.invoice_no || null),
       invoice_date: stageNorm === 'won' ? (((row.invoices || []).find(i => (i.invoice_no || '').trim()) || {}).invoice_date || row.invoice_date || null) : (row.metadata?.invoice_date || null),
     }
@@ -489,11 +490,20 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
             <Field label={stage === 'won' ? 'Purchase order no *' : 'Purchase order no'}>
               <input className="input" required={stage === 'won'} value={row.purchase_order_no || ''} onChange={e => setRow({ ...row, purchase_order_no: e.target.value })} placeholder={stage === 'confirmed' ? 'Optional — enter PO if received' : (stage === 'approved' ? 'Optional on DC — enter if the PO has arrived' : '')} />
             </Field>
-            {stage === 'won' && <div style={{ marginTop: 10 }}>
+            {(stage === 'won' || (row.metadata && row.metadata.deal_type === 'rental')) && <div style={{ marginTop: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>Invoices (one PO can have several)</div>
-                <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setRow(r => ({ ...r, invoices: [...(r.invoices || []), { id: 'inv_' + Math.random().toString(36).slice(2, 8), invoice_no: '', invoice_date: '' }] }))}>+ Add invoice</button>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>{(row.metadata && row.metadata.deal_type === 'rental') ? 'Rental invoices (one per billing cycle, same PO)' : 'Invoices (one PO can have several)'}</div>
+                <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setRow(r => ({ ...r, invoices: [...(r.invoices || []), { id: 'inv_' + Math.random().toString(36).slice(2, 8), invoice_no: '', invoice_date: '', generated: false }] }))}>+ Add invoice</button>
               </div>
+              {(row.metadata && row.metadata.deal_type === 'rental') && (
+                <div style={{ fontSize: 12, color: '#475569', marginBottom: 8, padding: '6px 8px', background: '#f8fafc', borderRadius: 6 }}>
+                  Each cycle is a separate invoice under the same PO. It enters P&L only after the invoice number is entered (generated). Mark the last one as the end bill when the rental is complete.
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                    <input type="checkbox" checked={!!(row.metadata && row.metadata.rental_complete)} onChange={e => setRow(r => ({ ...r, metadata: { ...(r.metadata || {}), rental_complete: e.target.checked } }))} />
+                    Complete end bill generated
+                  </label>
+                </div>
+              )}
               {(row.invoices || []).map((inv, idx) => (
                 <div key={inv.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr 160px auto', gap: 8, marginBottom: 8, alignItems: 'end' }}>
                   <Field label={idx === 0 ? 'Invoice no' : `Invoice no ${idx + 1}`}>

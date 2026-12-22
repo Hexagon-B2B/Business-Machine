@@ -374,7 +374,7 @@ select.input { appearance: auto; }
   .app-main > div { padding: 14px !important; }
   .page-head h1 { font-size: 18px !important; }
   .table { min-width: 720px; }
-  .table-wrap { max-height: none; margin: 0 -4px; }
+  .table-wrap { max-height: calc(100vh - 180px); margin: 0 -4px; }
   .stage { min-width: 160px; }
   .card { padding: 14px; }
   .pager .btn { min-height: 44px; min-width: 44px; }

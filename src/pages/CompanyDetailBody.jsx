@@ -1,4 +1,5 @@
 import CompanyQuotedItems from '../components/CompanyQuotedItems'
+import ResearchDraft from '../components/ResearchDraft'
 import { OpportunityDetail } from '../components/OpportunityShared'
 import { Badge } from '../ui'
 import { lifecycleLabel, isTaskOpen } from '../constants'
@@ -9,7 +10,7 @@ export default function CompanyDetailBody(p) {
     access, activeContacts, company, contacts,
     flash, go, id, leftContacts, mayCreate,
     meetings, opps, ownerProfile, signals,
-    tab, tabs, tasks, setTab,
+    tab, tabs, tasks, setTab, load,
     openEdit, openTransfer, onLifecycleChange,
     setShowContact, setEditingContactId, setCForm, setDupHints,
     setShowTask, setTForm, setShowMeeting, setMForm,
@@ -172,6 +173,7 @@ export default function CompanyDetailBody(p) {
       )}
 
       {tab === 'quoted' && <CompanyQuotedItems companyId={id} opportunities={opps} onOpenOpportunity={setSelectedOpp} />}
+      {tab === 'research' && <ResearchDraft company={company} onSaved={load} />}
     </div>
   )
 }

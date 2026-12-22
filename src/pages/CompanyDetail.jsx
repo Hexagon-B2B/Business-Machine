@@ -15,7 +15,13 @@ export default function CompanyDetail({ id, go, access }) {
   const [opps, setOpps] = useState([])
   const [ownerProfile, setOwnerProfile] = useState(null)
   const [signals, setSignals] = useState([])
-  const [tab, setTab] = useState('overview')
+  const [tab, setTab] = useState(() => {
+    try {
+      const t = sessionStorage.getItem('hb2b_open_tab')
+      if (t) { sessionStorage.removeItem('hb2b_open_tab'); return t }
+    } catch (e) {}
+    return 'overview'
+  })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [flash, setFlash] = useState('')
@@ -223,6 +229,7 @@ export default function CompanyDetail({ id, go, access }) {
     { id: 'meetings', label: `Calls & meetings (${meetings.length})` },
     { id: 'opps', label: `Opportunities (${opps.length})` },
     { id: 'quoted', label: 'Quoted items' },
+    { id: 'research', label: 'Research' },
   ]
   return (
     <div>

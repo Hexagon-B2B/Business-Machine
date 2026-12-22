@@ -104,16 +104,20 @@ export default function ResearchDraft({ company, onSaved }) {
     setMsg('')
     try {
       const updates = {}
+      const COL = { employees: 'employee_count', gst: 'gst_no' }
       for (const [key] of FIELDS) {
-        if (picked[key] && draft.fields?.[key]?.suggested) updates[key] = draft.fields[key].suggested
+        if (!picked[key] || !draft.fields?.[key]?.suggested) continue
+        const col = COL[key] || key
+        let val = draft.fields[key].suggested
+        if (col === 'employee_count') {
+          const n = Number(val)
+          val = Number.isNaN(n) ? null : n
+        }
+        updates[col] = val
       }
       const meta = { ...(company.metadata || {}), research_draft: { ...draft, saved_at: new Date().toISOString() } }
-      if (Object.keys(updates).length) {
-        const { error } = await supabase.from('companies').update({ ...updates, metadata: meta }).eq('id', company.id)
-        if (error) throw error
-      } else {
-        await supabase.from('companies').update({ metadata: meta }).eq('id', company.id)
-      }
+      const { error } = await supabase.from('companies').update({ ...updates, metadata: meta }).eq('id', company.id)
+      if (error) throw error
       const toAdd = (draft.contacts || []).filter((_, i) => pickedContacts[i])
       for (const c of toAdd) {
         if (!c.full_name) continue

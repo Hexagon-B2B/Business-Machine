@@ -497,10 +497,11 @@ export default function Opportunities({ go }) {
                 <h4 style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: boardColor }}>{oppStageLabel(st)} ({list.length})</h4>
                 <div style={{ fontSize: 11, color: '#64748b', marginBottom: 6 }}>{formatInr(colVal)}</div>
                 {list.map(r => (
-                  <div key={r.id} className="opp-card" onClick={() => { setOpenQuotes(true); setSelected(r) }} style={{ cursor: 'pointer', padding: 10, marginBottom: 8, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                  <div key={r.id} className="opp-card" onClick={() => { setOpenQuotes(true); setSelected(r) }} style={{ cursor: 'pointer', padding: 10, marginBottom: 8, background: '#fff', border: poNoForOpp(r) ? '2px solid #059669' : '1px solid #e2e8f0', borderRadius: 8, boxShadow: poNoForOpp(r) ? '0 0 0 1px rgba(5,150,105,0.15)' : 'none' }}>
                     <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.name || ''}>{(r.name || '—').length > 28 ? (r.name || '').slice(0, 26) + '…' : (r.name || '—')}</div>
                     <div style={{ fontSize: 12, color: '#64748b' }}>{r.companies?.name || '—'}</div>
                     <div style={{ fontSize: 12, color: '#065f46' }}>{formatInr(displayValue(r))}</div>
+                    {poNoForOpp(r) ? <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', marginTop: 4 }}>PO {poNoForOpp(r)}</div> : null}
                   </div>
                 ))}
               </div>
@@ -519,7 +520,7 @@ export default function Opportunities({ go }) {
               <button type="button" style={{ background: 'none', border: 0, color: '#2563eb', cursor: 'pointer', padding: 0 }}
                 onClick={e => { e.stopPropagation(); go('company', r.company_id) }}>{r.companies.name}</button>
             ) : '—' },
-            { key: 'stage', label: 'Stage', render: r => <Badge tone={stageTone(r.stage)}>{oppStageLabel(r.stage)}</Badge> },
+            { key: 'stage', label: 'Stage', render: r => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Badge tone={stageTone(r.stage)}>{oppStageLabel(r.stage)}</Badge>{poNoForOpp(r) ? <span style={{ fontSize: 10, fontWeight: 700, color: '#047857', border: '1px solid #059669', borderRadius: 999, padding: '1px 6px' }}>PO</span> : null}</span> },
             { key: 'copied', label: 'Copied', render: r => r.metadata?.books_copied ? <Badge tone="green">Copied</Badge> : '—' },
             { key: 'value', label: 'Value', render: r => formatInr(displayValue(r)) },
             { key: 'close', label: 'Expected close', render: r => r.expected_close_date ? new Date(r.expected_close_date).toLocaleDateString() : '—' },

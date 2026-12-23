@@ -32,6 +32,8 @@ export default function Dashboard({ go }) {
   const [showCfg, setShowCfg] = useState(false)
   const [cfgMsg, setCfgMsg] = useState('')
   const [moneyRange, setMoneyRange] = useState('month')
+  const [openPanel, setOpenPanel] = useState('')
+  const [workTab, setWorkTab] = useState('overdue')
   const [unpaidLines, setUnpaidLines] = useState([])
   const [openCloses, setOpenCloses] = useState([])
 
@@ -397,219 +399,145 @@ export default function Dashboard({ go }) {
         {[['month', 'This month'], ['quarter', 'This quarter'], ['all', 'All dates']].map(([k, l]) => (
           <button key={k} type="button" className={`btn ${moneyRange === k ? 'primary' : ''}`} style={{ minHeight: 34 }} onClick={() => setMoneyRange(k)}>{l}</button>
         ))}
-        <button type="button" className="btn" style={{ minHeight: 34 }} onClick={() => go('companies')}>+ Company</button>
-        <button type="button" className="btn" style={{ minHeight: 34 }} onClick={() => go('opportunities')}>+ Opportunity</button>
-        <button type="button" className="btn" style={{ minHeight: 34 }} onClick={() => go('tasks')}>+ Task</button>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="btn" style={{ minHeight: 34 }} onClick={() => go('opportunities')}>Pipeline</button>
+        <button type="button" className="btn" style={{ minHeight: 34 }} onClick={() => go('pnl')}>P&L</button>
       </div>
 
-      <div className="dash-kpi" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginBottom: 12 }}>
+      <div className="dash-kpi" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginBottom: 10 }}>
         {[
-          { label: 'Outstanding', value: inr(money.outstandingAmt), note: money.outstanding.length + ' unpaid', page: 'pnl', color: '#b45309', bg: '#fffbeb' },
-          { label: 'Closing due', value: inr(money.dueAmt), note: money.dueCloses.length + ' open deals', page: 'opportunities', color: '#1d4ed8', bg: '#eff6ff' },
-          { label: 'Close overdue', value: inr(money.overdueAmt), note: money.overdueCloses.length + ' past expected close', page: 'opportunities', color: '#b91c1c', bg: '#fef2f2' },
-          { label: 'Open tasks', value: Number(stats.openTasks).toLocaleString(), note: overdue.length + ' overdue', page: 'tasks', color: '#0f172a', bg: '#fff' },
-        ].map(c => (
-          <button key={c.label} type="button" className="card" onClick={() => go(c.page)} style={{ textAlign: 'left', cursor: 'pointer', padding: '14px 14px', background: c.bg, borderColor: '#e2e8f0' }}>
-            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#64748b' }}>{c.label}</div>
-            <div className="kpi-money" style={{ color: c.color, marginTop: 6 }}>{c.value}</div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{c.note}</div>
-          </button>
-        ))}
+          { id: 'outstanding', label: 'Outstanding', value: inr(money.outstandingAmt), note: money.outstanding.length + ' unpaid invoices', tone: money.outstandingAmt > 0 ? '#d97706' : '#cbd5e1', bg: '#fffbeb', num: '#b45309' },
+          { id: 'due', label: 'Closing due', value: inr(money.dueAmt), note: money.dueCloses.length + ' deals in this window', tone: '#2563eb', bg: '#eff6ff', num: '#1d4ed8' },
+          { id: 'overdueClose', label: 'Close overdue', value: inr(money.overdueAmt), note: money.overdueCloses.length + ' past the expected date', tone: money.overdueCloses.length ? '#dc2626' : '#cbd5e1', bg: '#fef2f2', num: '#b91c1c' },
+          { id: 'tasks', label: 'Open tasks', value: Number(stats.openTasks).toLocaleString(), note: overdue.length + ' overdue now', tone: overdue.length ? '#dc2626' : '#64748b', bg: '#fff', num: '#0f172a' },
+        ].map(c => {
+          const on = openPanel === c.id
+          return (
+            <button key={c.id} type="button" className="card" onClick={() => setOpenPanel(on ? '' : c.id)} style={{ textAlign: 'left', cursor: 'pointer', padding: '14px 14px', background: on ? c.bg : '#fff', borderColor: on ? c.tone : '#e2e8f0', borderLeft: '4px solid ' + c.tone, boxShadow: on ? '0 8px 20px rgba(15,23,42,0.08)' : undefined }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#64748b' }}>{c.label}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, color: c.tone }}>{on ? 'Hide' : 'List'}</span>
+              </div>
+              <div className="kpi-money" style={{ color: c.num, marginTop: 6 }}>{c.value}</div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{c.note}</div>
+            </button>
+          )
+        })}
       </div>
 
-      <div className="dash-queues" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 12, marginBottom: 14 }}>
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid #f1f5f9' }}>Needs attention · money</div>
-          <div style={{ maxHeight: 280, overflow: 'auto' }}>
-            {money.overdueCloses.length === 0 && money.outstanding.length === 0 ? <div className="empty">Nothing overdue in this view.</div> : (
-              <>
-                {money.overdueCloses.slice(0, 6).map(r => (
-                  <button key={r.id} type="button" onClick={() => go('opportunities')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '8px 12px', border: 0, borderBottom: '1px solid #fee2e2', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
-                    <span><strong>{r.company || r.name}</strong><span style={{ display: 'block', fontSize: 12, color: '#b91c1c' }}>Close was {r.date}</span></span>
-                    <span style={{ fontWeight: 800 }}>{inr(r.amount)}</span>
-                  </button>
-                ))}
-                {money.outstanding.slice(0, 6).map(r => (
-                  <button key={r.key} type="button" onClick={() => go('pnl')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '8px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
-                    <span><strong>{r.label}</strong><span style={{ display: 'block', fontSize: 12, color: '#92400e' }}>{r.ref || 'Unpaid'}{r.date ? ' · ' + r.date : ''}</span></span>
-                    <span style={{ fontWeight: 800 }}>{inr(r.amount)}</span>
-                  </button>
-                ))}
-              </>
-            )}
+      {openPanel && (
+        <div className="card" style={{ marginBottom: 14, padding: 0, overflow: 'hidden', borderColor: '#cbd5e1' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <strong style={{ fontSize: 13 }}>
+              {openPanel === 'outstanding' && 'Unpaid invoices'}
+              {openPanel === 'due' && 'Deals closing in this window'}
+              {openPanel === 'overdueClose' && 'Expected close already passed'}
+              {openPanel === 'tasks' && 'Overdue tasks'}
+            </strong>
+            <button type="button" className="btn primary" style={{ minHeight: 32, fontSize: 12 }} onClick={() => go(openPanel === 'outstanding' ? 'pnl' : openPanel === 'tasks' ? 'tasks' : 'opportunities')}>Open full page</button>
           </div>
-        </div>
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid #f1f5f9' }}>Closing in this window</div>
-          <div style={{ maxHeight: 280, overflow: 'auto' }}>
-            {money.dueCloses.length === 0 ? <div className="empty">No expected closes in this window.</div> : money.dueCloses.slice(0, 8).map(r => (
-              <button key={r.id} type="button" onClick={() => go('opportunities')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '8px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
-                <span><strong>{r.name || r.company}</strong><span style={{ display: 'block', fontSize: 12, color: '#475569' }}>{r.company} · {r.date}</span></span>
-                <span style={{ fontWeight: 800 }}>{inr(r.amount)}</span>
+          <div style={{ maxHeight: 320, overflow: 'auto' }}>
+            {openPanel === 'outstanding' && (money.outstanding.length === 0 ? <div className="empty">No unpaid invoices in this window.</div> : money.outstanding.map(r => (
+              <button key={r.key} type="button" onClick={() => go('pnl')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                <span><strong>{r.label}</strong><span style={{ display: 'block', fontSize: 12, color: '#92400e' }}>{r.ref || 'Unpaid'}{r.date ? ' · ' + r.date : ''}</span></span>
+                <span style={{ fontWeight: 800, color: '#b45309' }}>{inr(r.amount)}</span>
               </button>
-            ))}
+            )))}
+            {openPanel === 'due' && (money.dueCloses.length === 0 ? <div className="empty">No expected closes in this window.</div> : money.dueCloses.map(r => (
+              <button key={r.id} type="button" onClick={() => go('opportunities')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                <span><strong>{r.name || r.company}</strong><span style={{ display: 'block', fontSize: 12, color: '#475569' }}>{r.company} · {r.date}</span></span>
+                <span style={{ fontWeight: 800, color: '#1d4ed8' }}>{inr(r.amount)}</span>
+              </button>
+            )))}
+            {openPanel === 'overdueClose' && (money.overdueCloses.length === 0 ? <div className="empty">No overdue expected closes.</div> : money.overdueCloses.map(r => (
+              <button key={r.id} type="button" onClick={() => go('opportunities')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #fee2e2', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                <span><strong>{r.company || r.name}</strong><span style={{ display: 'block', fontSize: 12, color: '#b91c1c' }}>Expected {r.date}</span></span>
+                <span style={{ fontWeight: 800, color: '#b91c1c' }}>{inr(r.amount)}</span>
+              </button>
+            )))}
+            {openPanel === 'tasks' && (overdue.length === 0 ? <div className="empty">No overdue tasks.</div> : overdue.map(t => taskRow(t, '#dc2626')))}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* KPI strip — operational counts, still linked */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-        gap: 10,
-        marginBottom: 14,
-      }}
-        className="dash-kpi"
-      >
-        {kpiCards.map(c => (
-          <div
-            key={c.label}
-            className="card"
-            role="button"
-            tabIndex={0}
-            onClick={() => c.page && go(c.page)}
-            onKeyDown={e => { if (e.key === 'Enter' && c.page) go(c.page) }}
-            style={{
-              padding: '12px 12px',
-              cursor: 'pointer',
-              transition: 'border-color 0.12s, box-shadow 0.12s',
-            }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = '#cbd5e1'; e.currentTarget.style.boxShadow = '0 1px 4px rgba(15,23,42,0.06)' }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)' }}
-          >
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {c.label}
-            </div>
-            <div style={{
-              fontSize: 22,
-              fontWeight: 800,
-              marginTop: 4,
-              color: '#0f172a',
-              lineHeight: 1.1,
-              fontVariantNumeric: 'tabular-nums',
-            }}>
-              {Number(c.value).toLocaleString()}
-            </div>
-          </div>
+      <div className="dash-ops" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8, marginBottom: 14 }}>
+        {[
+          { label: 'Companies', value: stats.companies, page: 'companies' },
+          { label: 'Contacts', value: stats.contacts, page: 'contacts' },
+          { label: 'Meetings', value: stats.meetings, page: 'meetings' },
+          { label: 'Open opps', value: stats.openOpps, page: 'opportunities' },
+          { label: 'Research', value: stats.research, page: 'research' },
+          { label: 'P&L profit', value: pnlSummary ? ('₹' + Number(pnlSummary.profit || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })) : '—', page: 'pnl', raw: true },
+        ].map(c => (
+          <button key={c.label} type="button" className="card" onClick={() => go(c.page)} style={{ textAlign: 'left', cursor: 'pointer', padding: '10px 12px' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>{c.label}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{c.raw ? c.value : Number(c.value).toLocaleString()}</div>
+          </button>
         ))}
       </div>
 
-      {pnlSummary && (
-        <button type="button" className="card" onClick={() => go && go('pnl')} style={{ width: '100%', marginBottom: 14, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', textAlign: 'left', cursor: 'pointer', border: '1px solid #bbf7d0', background: '#f0fdf4' }}>
-          <span>
-            <span style={{ display: 'block', fontWeight: 800, color: '#065f46' }}>P&L · {pnlSummary.invoices} invoices · {pnlSummary.won} won in software</span>
-            <span style={{ display: 'block', fontSize: 12, color: '#047857', marginTop: 2 }}>Year import plus cases marked Won. Tap for the invoice sheet.</span>
-          </span>
-          <span style={{ textAlign: 'right', flexShrink: 0 }}>
-            <span style={{ display: 'block', fontWeight: 800 }}>₹{Number(pnlSummary.bill || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-            <span style={{ display: 'block', fontSize: 12, color: '#047857' }}>Profit ₹{Number(pnlSummary.profit || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-          </span>
-        </button>
-      )}
-
-      {(rentalDue.length > 0 || rentalEnding.length > 0) && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, marginBottom: 14 }}>
-          {rentalDue.length > 0 && (
-            <button type="button" className="card" onClick={() => go && go('rental')} style={{ padding: '14px 16px', textAlign: 'left', cursor: 'pointer', border: '2px solid #f59e0b', background: '#fff7ed' }}>
-              <div style={{ fontSize: 28, fontWeight: 900, color: '#b45309', lineHeight: 1 }}>{rentalDue.length}</div>
-              <div style={{ fontWeight: 800, color: '#9a3412', marginTop: 4 }}>Rental bills due</div>
-              <div style={{ fontSize: 12, color: '#9a3412' }}>Within 7 days or overdue. Tap to open the schedule.</div>
-            </button>
-          )}
-          {rentalEnding.length > 0 && (
-            <button type="button" className="card" onClick={() => go && go('rental')} style={{ padding: '14px 16px', textAlign: 'left', cursor: 'pointer', border: '2px solid #7c3aed', background: '#f5f3ff' }}>
-              <div style={{ fontSize: 28, fontWeight: 900, color: '#6d28d9', lineHeight: 1 }}>{rentalEnding.length}</div>
-              <div style={{ fontWeight: 800, color: '#5b21b6', marginTop: 4 }}>Rentals ending</div>
-              <div style={{ fontSize: 12, color: '#5b21b6' }}>Within 30 days. Same rate or new rate agreement.</div>
-            </button>
-          )}
+      <div className="dash-split" style={{ display: 'grid', gridTemplateColumns: '1.3fr 0.7fr', gap: 12, marginBottom: 14 }}>
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', gap: 6, padding: 10, borderBottom: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
+            {[
+              ['overdue', 'Overdue', overdue.length, '#b91c1c'],
+              ['scheduled', 'Scheduled', scheduled.length, '#475569'],
+              ['trigger', 'Triggers', triggerWork.length, '#1d4ed8'],
+            ].map(([id, label, n, color]) => (
+              <button key={id} type="button" onClick={() => setWorkTab(id)} style={{ border: 0, borderRadius: 999, padding: '6px 10px', cursor: 'pointer', fontWeight: 800, fontSize: 12, background: workTab === id ? color : '#f1f5f9', color: workTab === id ? '#fff' : '#334155' }}>{label} {n}</button>
+            ))}
+            <button type="button" className="btn" style={{ marginLeft: 'auto', minHeight: 32, fontSize: 12 }} onClick={() => go('tasks')}>All tasks</button>
+          </div>
+          <div style={{ maxHeight: 320, overflow: 'auto' }}>
+            {workTab === 'overdue' && (overdue.length ? overdue.map(t => taskRow(t, '#dc2626')) : <div className="empty">None overdue</div>)}
+            {workTab === 'scheduled' && (scheduled.length ? scheduled.map(t => taskRow(t, '#64748b')) : <div className="empty">No scheduled tasks</div>)}
+            {workTab === 'trigger' && (triggerWork.length ? triggerWork.map(t => taskRow(t, '#1e40af')) : <div className="empty">None yet — use Generate above</div>)}
+          </div>
         </div>
-      )}
 
-      {dormantCount > 0 && (
-        <div className="card" style={{ marginBottom: 14, borderColor: '#fcd34d', background: '#fffbeb', overflow: 'hidden' }}>
-          <button
-            type="button"
-            onClick={() => setShowDormant(v => !v)}
-            style={{
-              width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-              padding: '12px 14px', background: 'transparent', border: 0, cursor: 'pointer', textAlign: 'left', minHeight: 52,
-            }}
-          >
-            <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 14, fontWeight: 800, color: '#92400e' }}>
-                {dormantCount.toLocaleString()} active {dormantCount === 1 ? 'company' : 'companies'} not billed in 6 months
-              </span>
-              <span style={{ display: 'block', fontSize: 12, color: '#78716c', marginTop: 2 }}>
-                {showDormant ? 'Tap a company to open it' : 'Click to open the list'}
-              </span>
-            </span>
-            <span style={{
-              flexShrink: 0, width: 28, height: 28, borderRadius: 8, background: '#fde68a', color: '#92400e',
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800,
-            }}>{showDormant ? '–' : '+'}</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <button type="button" className="card" onClick={() => go('rental')} style={{ textAlign: 'left', cursor: 'pointer', padding: '12px 14px', borderLeft: '4px solid ' + (rentalDue.length ? '#f59e0b' : '#e2e8f0'), background: rentalDue.length ? '#fff7ed' : '#fff' }}>
+            <div style={{ fontSize: 22, fontWeight: 900, color: rentalDue.length ? '#b45309' : '#0f172a' }}>{rentalDue.length}</div>
+            <div style={{ fontWeight: 800 }}>Rental bills due</div>
+            <div style={{ fontSize: 12, color: '#9a3412' }}>{rentalDue.length ? rentalDue.slice(0, 2).map(r => r.company || r.name).join(' · ') : 'None in the next 7 days'}</div>
           </button>
-          {showDormant && (
-            <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ fontSize: 11, color: '#78716c', padding: '0 2px 4px' }}>Red = never billed · Amber = billed, over 6 months</div>
-              {dormant.map((co, i) => {
-                const never = !co.last_billed_at
-                return (
-                  <button
-                    key={co.id}
-                    type="button"
-                    onClick={() => go('company', co.id)}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-                      width: '100%', textAlign: 'left', minHeight: 48, padding: '8px 12px',
-                      border: '1px solid #fde68a', borderRadius: 10, cursor: 'pointer',
-                      background: i % 2 ? '#fff' : '#fffbeb',
-                      borderLeft: '4px solid ' + (never ? '#dc2626' : '#d97706'),
-                    }}
-                  >
-                    <span style={{ minWidth: 0 }}>
-                      <span style={{ display: 'block', fontWeight: 700, fontSize: 14, color: '#0f172a' }}>{co.name}</span>
-                      <span style={{ display: 'block', fontSize: 12, color: '#64748b' }}>{[co.city, co.industry].filter(Boolean).join(' · ') || '—'}</span>
-                    </span>
-                    <span style={{
-                      flexShrink: 0, fontSize: 11, fontWeight: 800, padding: '4px 8px', borderRadius: 999,
-                      background: never ? '#fee2e2' : '#ffedd5', color: never ? '#991b1b' : '#9a3412',
-                    }}>{never ? 'Never' : new Date(co.last_billed_at).toLocaleDateString()}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+          <button type="button" className="card" onClick={() => go('rental')} style={{ textAlign: 'left', cursor: 'pointer', padding: '12px 14px', borderLeft: '4px solid ' + (rentalEnding.length ? '#7c3aed' : '#e2e8f0'), background: rentalEnding.length ? '#f5f3ff' : '#fff' }}>
+            <div style={{ fontSize: 22, fontWeight: 900, color: rentalEnding.length ? '#6d28d9' : '#0f172a' }}>{rentalEnding.length}</div>
+            <div style={{ fontWeight: 800 }}>Rentals ending</div>
+            <div style={{ fontSize: 12, color: '#5b21b6' }}>{rentalEnding.length ? 'Within 30 days — renew or re-quote' : 'None ending in 30 days'}</div>
+          </button>
+          <button type="button" className="card" onClick={() => setShowDormant(v => !v)} style={{ textAlign: 'left', cursor: 'pointer', padding: '12px 14px', borderLeft: '4px solid ' + (dormantCount ? '#d97706' : '#e2e8f0'), background: dormantCount ? '#fffbeb' : '#fff' }}>
+            <div style={{ fontSize: 22, fontWeight: 900, color: dormantCount ? '#92400e' : '#0f172a' }}>{dormantCount}</div>
+            <div style={{ fontWeight: 800 }}>Not billed in 6 months</div>
+            <div style={{ fontSize: 12, color: '#78716c' }}>{showDormant ? 'List open below' : 'Click to open the list'}</div>
+          </button>
         </div>
-      )}
-
-      {/* Work queues */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-        gap: 12,
-        marginBottom: 14,
-      }}
-        className="dash-queues"
-      >
-        <WorkCard title="Overdue" count={overdue.length} actionLabel="All tasks" onAction={() => go('tasks')} empty="None overdue" accent="red">
-          {overdue.length > 0 && overdue.map(t => taskRow(t, '#dc2626'))}
-        </WorkCard>
-        <WorkCard title="Scheduled" count={scheduled.length} empty="No scheduled tasks" accent="slate">
-          {scheduled.length > 0 && scheduled.map(t => taskRow(t, '#64748b'))}
-        </WorkCard>
-        <WorkCard title="Trigger work" count={triggerWork.length} empty="None yet — click Generate" accent="blue">
-          {triggerWork.length > 0 && triggerWork.map(t => taskRow(t, '#1e40af'))}
-        </WorkCard>
       </div>
 
-      {/* Recent activity */}
+      {showDormant && dormantCount > 0 && (
+        <div className="card" style={{ marginBottom: 14, padding: 12, background: '#fffbeb', borderColor: '#fcd34d' }}>
+          <div style={{ fontSize: 11, color: '#78716c', marginBottom: 8 }}>Red = never billed · Amber = billed, over 6 months. Tap a company.</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 360, overflow: 'auto' }}>
+            {dormant.map((co, i) => {
+              const never = !co.last_billed_at
+              return (
+                <button key={co.id} type="button" onClick={() => go('company', co.id)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', textAlign: 'left', minHeight: 44, padding: '8px 12px', border: '1px solid #fde68a', borderRadius: 10, cursor: 'pointer', background: i % 2 ? '#fff' : '#fffbeb', borderLeft: '4px solid ' + (never ? '#dc2626' : '#d97706') }}>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{co.name}</span>
+                    <span style={{ display: 'block', fontSize: 12, color: '#64748b' }}>{[co.city, co.industry].filter(Boolean).join(' · ') || '—'}</span>
+                  </span>
+                  <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 800, padding: '4px 8px', borderRadius: 999, background: never ? '#fee2e2' : '#ffedd5', color: never ? '#991b1b' : '#9a3412' }}>{never ? 'Never' : new Date(co.last_billed_at).toLocaleDateString()}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="card" style={{ padding: '12px 14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
           <h2 style={sectionTitle}>Recent meetings & calls</h2>
-          <button type="button" className="btn" style={{ fontSize: 11, padding: '3px 9px', minHeight: 0 }} onClick={() => go('meetings')}>
-            View all
-          </button>
+          <button type="button" className="btn" style={{ fontSize: 11, padding: '3px 9px', minHeight: 0 }} onClick={() => go('meetings')}>View all</button>
         </div>
         {recentMeetings.length === 0 ? (
           <div style={{ padding: '18px 6px', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>None logged yet</div>
@@ -628,15 +556,11 @@ export default function Dashboard({ go }) {
               <tbody>
                 {recentMeetings.map(m => (
                   <tr key={m.id} style={{ cursor: 'pointer' }} onClick={() => go('meetings')}>
-                    <td><Badge tone="blue">{m.type}</Badge></td>
+                    <td><Badge tone={m.type === 'visit' ? 'teal' : m.type === 'meeting' ? 'indigo' : m.type === 'message' ? 'cyan' : 'blue'}>{m.type}</Badge></td>
                     <td style={{ fontWeight: 600 }}>{m.subject || '—'}</td>
                     <td>{m.outcome || '—'}</td>
-                    <td style={{ color: m.next_action ? '#1e40af' : undefined, fontWeight: m.next_action ? 600 : 400 }}>
-                      {m.next_action || '—'}
-                    </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      {m.scheduled_at ? new Date(m.scheduled_at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) : '—'}
-                    </td>
+                    <td style={{ color: m.next_action ? '#1e40af' : undefined, fontWeight: m.next_action ? 600 : 400 }}>{m.next_action || '—'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{m.scheduled_at ? new Date(m.scheduled_at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -647,11 +571,11 @@ export default function Dashboard({ go }) {
 
       <style>{`
         @media (max-width: 900px) {
-          .dash-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-          .dash-queues { grid-template-columns: 1fr !important; }
+          .dash-kpi, .dash-ops { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+          .dash-split { grid-template-columns: 1fr !important; }
         }
         @media (max-width: 700px) {
-          .dash-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+          .dash-kpi, .dash-ops { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
         }
       `}</style>
     </div>

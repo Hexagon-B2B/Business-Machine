@@ -104,6 +104,7 @@ export default function CompanyDetail({ id, go, access }) {
   }
   async function addOpp(e) {
     e.preventDefault()
+    if (saving) return
     if (!canCreateActivity(access, company?.owner_id)) { alert('Only the Account Owner can create opportunities.'); return }
     setSaving(true)
     const { error } = await createOppWithOptionalTask({ ...oForm, company_id: id }, id)
@@ -123,7 +124,9 @@ export default function CompanyDetail({ id, go, access }) {
     setEditCompany({ ...company, hq: company.hq_location || company.hq || '', employees: company.employee_count ?? company.employees ?? '', gst: company.gst_no || company.gst || '', locations: (company.metadata && company.metadata.locations) || [] })
   }
   async function saveCompany(e) {
-    e.preventDefault(); setSaving(true)
+    e.preventDefault()
+    if (saving) return
+    setSaving(true)
     const empRaw = editCompany.employees
     const empVal = empRaw === '' || empRaw == null ? null : Number(empRaw)
     const short = (editCompany.short_name || editCompany.name || '').trim()
@@ -138,20 +141,27 @@ export default function CompanyDetail({ id, go, access }) {
       metadata: { ...(company.metadata || {}), locations: editCompany.locations || [], hq: editCompany.hq || null },
     }
     let { error } = await supabase.from('companies').update(payload).eq('id', id)
-    // Strip any column the database does not have and retry, so a missing optional field never blocks the save.
+    const dropped = []
     for (let i = 0; error && i < 6 && /column|schema cache|not found/i.test(error.message || ''); i++) {
       const m = (error.message || '').match(/['"]([a-z_]+)['"]/i)
       const bad = m && m[1]
       if (!bad || !(bad in payload) || bad === 'metadata') break
+      dropped.push(bad)
       delete payload[bad]
       ;({ error } = await supabase.from('companies').update(payload).eq('id', id))
     }
     setSaving(false)
     if (error) showFlash('Could not save company: ' + error.message)
-    else { setEditCompany(null); showFlash('Company saved.'); load() }
+    else {
+      setEditCompany(null)
+      showFlash(dropped.length ? ('Company saved. Skipped missing column: ' + dropped.join(', ') + '. Run sql/021 if HQ or short name did not save.') : 'Company saved.')
+      load()
+    }
   }
   async function saveContact(e) {
-    e.preventDefault(); setSaving(true)
+    e.preventDefault()
+    if (saving) return
+    setSaving(true)
     const meta = { ...(editContact.metadata || {}), salutation: editContact.salutation || (editContact.metadata && editContact.metadata.salutation) || '' }
     const { error } = await supabase.from('contacts').update({
       full_name: editContact.full_name, job_title: editContact.job_title || null, role: editContact.role || null,
@@ -189,6 +199,7 @@ export default function CompanyDetail({ id, go, access }) {
   }
   async function addTask(e) {
     e.preventDefault()
+    if (saving) return
     if (!canCreateActivity(access, company?.owner_id)) { alert('Only the Account Owner can create tasks.'); return }
     if (!tForm.title.trim()) return
     setSaving(true)

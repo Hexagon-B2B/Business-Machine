@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
+import { PAGE_SIZE } from '../constants'
 import { PageHead, FilterTabs, DataTable, Modal, Field, Actions, Badge, CompanySearchSelect } from '../ui'
 
 const TYPES = ['call', 'meeting', 'visit', 'message']
@@ -52,7 +53,7 @@ export default function MeetingsCalls({ go }) {
     } else {
       query = query.order(sortSpec.col, { ascending: sortDir === 'asc', nullsFirst: false })
     }
-    query = query.range((page - 1) * 25, page * 25 - 1)
+    query = query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
     const { data, error, count } = await query
     if (error) showFlash(error.message)
     setRows(data || []); setTotal(count || 0); setLoading(false)
@@ -121,10 +122,10 @@ export default function MeetingsCalls({ go }) {
   }
 
   const columns = [
-    { key: 'type', label: 'Type', render: r => <Badge>{r.type}</Badge> },
+    { key: 'type', label: 'Type', render: r => <Badge tone={({ call: 'blue', meeting: 'indigo', visit: 'teal', message: 'cyan' }[r.type] || 'gray')}>{r.type}</Badge> },
     { key: 'subject', label: 'Subject', render: r => r.subject || '—' },
     { key: 'company', label: 'Company', render: r => r.companies?.name || '—' },
-    { key: 'status', label: 'Status', render: r => (r.status === 'completed' ? 'done' : (r.status || '—')) },
+    { key: 'status', label: 'Status', render: r => <Badge tone={r.status === 'completed' || r.status === 'done' ? 'green' : r.status === 'cancelled' ? 'gray' : r.status === 'in_progress' ? 'yellow' : 'blue'}>{r.status === 'completed' ? 'done' : (r.status || '—')}</Badge> },
     { key: 'outcome', label: 'Outcome', render: r => r.outcome || '—' },
     { key: 'next_action', label: 'Next action', render: r => r.next_action || '—' },
     { key: 'when', label: 'When', render: r => r.scheduled_at ? String(r.scheduled_at).slice(0, 16).replace('T', ' ') : '—' },
@@ -135,7 +136,7 @@ export default function MeetingsCalls({ go }) {
       <PageHead eyebrow="Activity" title="Meetings & Calls" subtitle="Log calls and meetings. A next action creates a follow-up task." actions={<button className="btn primary" onClick={() => setShowCreate(true)}>+ Log call / meeting</button>} />
       {flash && <div className="notice" style={{ marginBottom: 10 }}>{flash}</div>}
       <FilterTabs value={filter} onChange={v => { setFilter(v); setPage(1) }} options={[{ value: 'all', label: 'All' }, ...TYPES.map(t => ({ value: t, label: t[0].toUpperCase() + t.slice(1) }))]} />
-      <DataTable columns={columns} rows={rows} loading={loading} sortKey={sortKey} sortDir={sortDir} onSort={k => { setSortKey(k); setSortDir(d => sortKey === k && d === 'asc' ? 'desc' : 'asc') }} onRowClick={r => setEdit(r)} page={page} total={total} pageSize={25} onPage={setPage} />
+      <DataTable columns={columns} rows={rows} loading={loading} sortKey={sortKey} sortDir={sortDir} onSort={k => { setSortKey(k); setSortDir(d => sortKey === k && d === 'asc' ? 'desc' : 'asc') }} onRowClick={r => setEdit(r)} page={page} total={total} pageSize={PAGE_SIZE} onPage={setPage} />
 
       {showCreate && (
         <Modal title="Log call / meeting" onClose={() => setShowCreate(false)} width={560}>

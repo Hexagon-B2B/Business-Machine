@@ -209,6 +209,7 @@ export default function CompanyDetail({ id, go, access }) {
   }
   async function addMeeting(e) {
     e.preventDefault()
+    if (saving) return
     if (!canCreateActivity(access, company?.owner_id)) { alert('Only the Account Owner can log calls/meetings.'); return }
     setSaving(true)
     const meetStatus = (mForm.status === 'done' ? 'completed' : (mForm.status || 'open'))

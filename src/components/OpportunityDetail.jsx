@@ -295,6 +295,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
 
   async function addDispatch(e) {
     e.preventDefault()
+    if (saving) return
     if (!row?.id || dispatchBusy) return
     if (!(dispatchForm.label || '').trim()) { setFlash(stage === 'approved' ? 'Dispatch label is required (e.g. Site A / DC 1).' : 'Dispatch label is required (e.g. Site A / Invoice 1).'); return }
     const lines = []

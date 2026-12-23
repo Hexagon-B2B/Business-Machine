@@ -124,8 +124,15 @@ export default function RentalBilling({ go }) {
   }
 
   function setPeriod(o, id, patch) {
-    if (o.metadata?.schedule_started && editing !== o.id) return
-    const sched = (o.metadata?.billing_schedule || []).map(p => p.id === id ? { ...p, ...patch, status: (patch.invoice_no ?? p.invoice_no) ? 'billed' : 'to_bill' } : p)
+    // After Start, bill dates stay fixed. Invoice number and date are still entered here so the period can be billed.
+    const billingOnly = Object.keys(patch).every(k => k === 'invoice_no' || k === 'invoice_date')
+    if (o.metadata?.schedule_started && editing !== o.id && !billingOnly) return
+    const sched = (o.metadata?.billing_schedule || []).map(p => {
+      if (p.id !== id) return p
+      const next = { ...p, ...patch }
+      next.status = (next.invoice_no || '').trim() ? 'billed' : 'to_bill'
+      return next
+    })
     saveMeta(o, { billing_schedule: sched })
   }
 

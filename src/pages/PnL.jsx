@@ -262,11 +262,12 @@ export default function PnL({ go }) {
   const totals = useMemo(() => rows.reduce((s, r) => {
     s.bill += Number(r.bill_amount) || 0
     s.tax += Number(r.tax_amount) || 0
+    s.tp += Number(r.total_tp) || 0
     s.transport += Number(r.transport_cost) || 0
     s.other += Number(r.other_cost) || 0
     s.profit += Number(r.final_profit) || 0
     return s
-  }, { bill: 0, tax: 0, transport: 0, other: 0, profit: 0 }), [rows])
+  }, { bill: 0, tax: 0, tp: 0, transport: 0, other: 0, profit: 0 }), [rows])
 
   const fyOptions = useMemo(() => {
     const set = new Set()
@@ -319,6 +320,7 @@ export default function PnL({ go }) {
           ['Invoices', groups.length],
           ['Ex-tax', inr(totals.bill)],
           ['Tax', inr(totals.tax)],
+          ['Transfer price', inr(totals.tp)],
           ['Transport', inr(totals.transport)],
           ['Other', inr(totals.other)],
           ['Profit', inr(totals.profit)],

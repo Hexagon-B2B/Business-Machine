@@ -37,6 +37,7 @@ export default function Tasks({ go }) {
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => { load() }, [filter, sourceFilter, page, sortKey, sortDir])
+  useEffect(() => { if (sessionStorage.getItem('hb2b_quick_add') === '1') { sessionStorage.removeItem('hb2b_quick_add'); setShowCreate(true) } }, [])
   useEffect(() => {
     supabase.from('companies').select('id, name, city').or('state.is.null,state.neq.deleted').order('name').limit(3000)
       .then(({ data }) => setCompanies(data || []))

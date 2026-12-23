@@ -2,7 +2,28 @@ import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../supabase'
 import { runDailyTriggerScan, getTriggerConfig, saveTriggerConfig } from '../triggers'
 import { DEFAULT_TRIGGER_CONFIG } from '../constants'
+import { latestActiveQuote, lineCustomerTotal, lineTransferTotal } from '../lib/quotations'
 import { PageHead, Badge } from '../ui'
+
+
+function softwareMoney(opp) {
+  const meta = opp.metadata || {}
+  const quote = latestActiveQuote(meta.quotes || [])
+  const items = (quote?.quotation_items || []).filter(it => (it.line_type || 'product') !== 'upgrade')
+  const dispatches = meta.dispatches || []
+  const transport = dispatches.reduce((n, d) => n + (Number(d.transport_cost) || 0), 0)
+  const other = dispatches.reduce((n, d) => n + (Number(d.other_cost) || 0), 0)
+  let sale = 0
+  let tp = 0
+  if (!items.length) sale = Number(opp.deal_size) || 0
+  else {
+    for (const it of items) {
+      sale += lineCustomerTotal(it)
+      tp += lineTransferTotal(it)
+    }
+  }
+  return { sale, tp, transport, other, profit: sale - tp - transport - other }
+}
 
 const sectionTitle = {
   fontSize: 11,
@@ -154,20 +175,34 @@ export default function Dashboard({ go }) {
       byInv.set(key, cur)
     }
     for (const w of wonPay || []) {
-      const inv = (w.metadata?.invoice_no || '').trim()
-      const paid = String(w.metadata?.payment_status || 'Pending') === 'Paid'
-      const row = {
-        key: inv ? ('s-' + inv) : ('w-' + w.id),
-        label: w.companies?.name || w.name || 'Won',
-        ref: inv || w.name || '',
-        amount: Number(w.deal_size) || 0,
-        profit: inv && byInv.has(inv) ? byInv.get(inv).profit : 0,
-        date: String(w.metadata?.invoice_date || '').slice(0, 10),
-        paid,
-        source: 'software',
+      const meta = w.metadata || {}
+      const money = softwareMoney(w)
+      const isRental = meta.deal_type === 'rental'
+      const fromSchedule = Array.isArray(meta.billing_schedule)
+        ? meta.billing_schedule.filter(x => (x.invoice_no || '').trim()).map(x => ({ invoice_no: x.invoice_no, invoice_date: x.invoice_date || x.due || '' }))
+        : []
+      const invs = fromSchedule.length
+        ? fromSchedule
+        : (Array.isArray(meta.invoices) && meta.invoices.length ? meta.invoices : [{ invoice_no: meta.invoice_no || '', invoice_date: meta.invoice_date || '' }])
+      const generated = invs.filter(i => (i.invoice_no || '').trim())
+      const list = isRental ? generated : [generated[0] || invs[0] || {}]
+      if (isRental && !list.length) continue
+      for (const inv of list) {
+        const no = (inv.invoice_no || '').trim()
+        const paid = String(meta.payment_status || 'Pending') === 'Paid'
+        const row = {
+          key: no ? ('s-' + no) : ('w-' + w.id),
+          label: w.companies?.name || w.name || 'Won',
+          ref: no || w.name || '',
+          amount: Number(w.deal_size) || money.sale,
+          profit: money.profit,
+          date: String(inv.invoice_date || meta.invoice_date || '').slice(0, 10),
+          paid,
+          source: 'software',
+        }
+        if (no && byInv.has(no)) byInv.set(no, row)
+        else byInv.set(row.key, row)
       }
-      if (inv && byInv.has(inv)) byInv.set(inv, row)
-      else byInv.set(row.key, row)
     }
     setInvoices([...byInv.values()])
     setPipeline((openRows || []).map(r => ({
@@ -489,7 +524,7 @@ export default function Dashboard({ go }) {
 
       <div className="dash-ops" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8, marginBottom: 14 }}>
         {[
-          { id: 'profit', label: 'Profit', value: inr(money.profitAmt), page: 'pnl', note: 'Same window' },
+          { id: 'profit', label: 'Profit', value: inr(money.profitAmt), page: 'pnl', note: 'Sale − TP − transport − other' },
           { id: 'pipeline', label: 'Open pipeline', value: inr(money.pipelineAmt), page: 'opportunities', note: pipeline.length + ' open deals', panel: true },
           { id: 'tasks', label: 'Open tasks', value: Number(stats.openTasks).toLocaleString(), page: 'tasks', note: overdue.length + ' overdue', panel: true },
           { label: 'Companies', value: Number(stats.companies).toLocaleString(), page: 'companies', note: 'Accounts' },

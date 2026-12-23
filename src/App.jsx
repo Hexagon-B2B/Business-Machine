@@ -68,19 +68,16 @@ export default function App() {
     setMenuOpen(false)
   }
 
-  const nav = [
-    ['dashboard', 'Action Centre'],
-    ['companies', 'Companies'],
-    ['contacts', 'Contacts'],
-    ['tasks', 'Tasks'],
-    ['meetings', 'Meetings & Calls'],
-    ['opportunities', 'Opportunities'],
-    ['pnl', 'P&L'],
-    ['rental', 'Rental billing'],
-    ['research', 'Research & Signals'],
-    ['trash', 'Deleted items'],
-    ['settings', 'Settings'],
+  const navGroups = [
+    { id: 'today', label: 'Today', color: '#38bdf8', items: [['dashboard', 'Action Centre']] },
+    { id: 'accounts', label: 'Accounts', color: '#34d399', items: [['companies', 'Companies'], ['contacts', 'Contacts']] },
+    { id: 'work', label: 'Work', color: '#fbbf24', items: [['tasks', 'Tasks'], ['meetings', 'Meetings & Calls']] },
+    { id: 'sales', label: 'Sales', color: '#a5b4fc', items: [['opportunities', 'Opportunities'], ['rental', 'Rental billing']] },
+    { id: 'finance', label: 'Finance', color: '#2dd4bf', items: [['pnl', 'P&L']] },
+    { id: 'research', label: 'Research', color: '#c4b5fd', items: [['research', 'Research & Signals']] },
+    { id: 'admin', label: 'Admin', color: '#94a3b8', items: [['trash', 'Deleted items'], ['settings', 'Settings']] },
   ]
+  const nav = navGroups.flatMap(g => g.items)
 
   const roleTag = access.isAdmin ? 'Admin' : access.isService ? 'Service' : access.isSales ? 'Sales' : null
 
@@ -102,15 +99,21 @@ export default function App() {
             <button type="button" className="nav-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>×</button>
           </div>
           <nav className="nav-links">
-            {nav.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => go(id)}
-                className={page === id || (page === 'company' && id === 'companies') ? 'nav-link active' : 'nav-link'}
-              >
-                {label}
-              </button>
+            {navGroups.map(g => (
+              <div key={g.id}>
+                <div className="nav-group"><span className="nav-dot" style={{ background: g.color }} />{g.label}</div>
+                {g.items.map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => go(id)}
+                    className={page === id || (page === 'company' && id === 'companies') ? 'nav-link active' : 'nav-link'}
+                    style={page === id || (page === 'company' && id === 'companies') ? { boxShadow: 'inset 3px 0 0 ' + g.color } : undefined}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             ))}
           </nav>
           <div className="nav-footer">

@@ -157,6 +157,7 @@ export default function Tasks({ go }) {
 
   async function submitComplete(e) {
     e.preventDefault()
+    if (saving) return
     if (!complete) return
     const outcome = (completeForm.outcome || '').trim()
     if (!outcome) {
@@ -213,6 +214,7 @@ export default function Tasks({ go }) {
 
   async function saveEdit(e) {
     e.preventDefault()
+    if (saving) return
     if (!edit) return
     setSaving(true)
     let status = edit.status || 'open'
@@ -237,6 +239,7 @@ export default function Tasks({ go }) {
 
   async function createTask(e) {
     e.preventDefault()
+    if (saving) return
     if (!createForm.company_id) { showFlash('Select a company.'); return }
     if (!createForm.title.trim()) { showFlash('Title is required.'); return }
     setSaving(true)

@@ -34,8 +34,8 @@ export default function Dashboard({ go }) {
   const [moneyRange, setMoneyRange] = useState('month')
   const [openPanel, setOpenPanel] = useState('')
   const [workTab, setWorkTab] = useState('overdue')
-  const [unpaidLines, setUnpaidLines] = useState([])
-  const [openCloses, setOpenCloses] = useState([])
+  const [invoices, setInvoices] = useState([])
+  const [pipeline, setPipeline] = useState([])
 
   useEffect(() => {
     let on = true
@@ -137,36 +137,41 @@ export default function Dashboard({ go }) {
       )).catch(() => {})
     }
     const [{ data: pnlRows }, { data: openRows }, { data: wonPay }] = await Promise.all([
-      supabase.from('pnl_lines').select('invoice_no, company_name, bill_amount, invoice_date, payment_status'),
-      supabase.from('opportunities').select('id, name, deal_size, expected_close_date, stage, companies(name)').neq('state', 'deleted').not('stage', 'in', '(won,lost)'),
+      supabase.from('pnl_lines').select('invoice_no, company_name, bill_amount, final_profit, invoice_date, payment_status'),
+      supabase.from('opportunities').select('id, name, deal_size, stage, companies(name)').neq('state', 'deleted').not('stage', 'in', '(won,lost)'),
       supabase.from('opportunities').select('id, name, deal_size, metadata, companies(name)').eq('stage', 'won').neq('state', 'deleted'),
     ])
-    const seenInv = new Set((pnlRows || []).map(r => (r.invoice_no || '').trim()).filter(Boolean))
-    const unpaid = (pnlRows || []).filter(r => String(r.payment_status || 'Pending') !== 'Paid').map(r => ({
-      key: 'p-' + (r.invoice_no || r.company_name),
-      label: r.company_name || 'Invoice',
-      ref: r.invoice_no || '',
-      amount: Number(r.bill_amount) || 0,
-      date: r.invoice_date || '',
-      kind: 'invoice',
-    }))
+    const byInv = new Map()
+    for (const r of pnlRows || []) {
+      const inv = (r.invoice_no || '').trim()
+      const key = inv || ('p-' + (r.company_name || '') + '-' + (r.invoice_date || '') + '-' + byInv.size)
+      const cur = byInv.get(key) || { key, label: r.company_name || 'Invoice', ref: inv, amount: 0, profit: 0, date: String(r.invoice_date || '').slice(0, 10), paid: true, source: 'import' }
+      cur.amount += Number(r.bill_amount) || 0
+      cur.profit += Number(r.final_profit) || 0
+      if (r.company_name) cur.label = r.company_name
+      if (!cur.date && r.invoice_date) cur.date = String(r.invoice_date).slice(0, 10)
+      if (String(r.payment_status || 'Pending') !== 'Paid') cur.paid = false
+      byInv.set(key, cur)
+    }
     for (const w of wonPay || []) {
       const inv = (w.metadata?.invoice_no || '').trim()
-      const status = w.metadata?.payment_status || 'Pending'
-      if (status === 'Paid') continue
-      if (inv && seenInv.has(inv)) continue
-      unpaid.push({
-        key: 'w-' + w.id,
+      const paid = String(w.metadata?.payment_status || 'Pending') === 'Paid'
+      const row = {
+        key: inv ? ('s-' + inv) : ('w-' + w.id),
         label: w.companies?.name || w.name || 'Won',
         ref: inv || w.name || '',
         amount: Number(w.deal_size) || 0,
-        date: w.metadata?.invoice_date || '',
-        kind: 'won',
-      })
+        profit: inv && byInv.has(inv) ? byInv.get(inv).profit : 0,
+        date: String(w.metadata?.invoice_date || '').slice(0, 10),
+        paid,
+        source: 'software',
+      }
+      if (inv && byInv.has(inv)) byInv.set(inv, row)
+      else byInv.set(row.key, row)
     }
-    setUnpaidLines(unpaid)
-    setOpenCloses((openRows || []).filter(r => r.expected_close_date).map(r => ({
-      id: r.id, name: r.name, company: r.companies?.name || '', amount: Number(r.deal_size) || 0, date: String(r.expected_close_date).slice(0, 10), stage: r.stage,
+    setInvoices([...byInv.values()])
+    setPipeline((openRows || []).map(r => ({
+      id: r.id, name: r.name, company: r.companies?.name || '', amount: Number(r.deal_size) || 0, stage: r.stage,
     })))
     setLoading(false)
   }
@@ -284,17 +289,24 @@ export default function Dashboard({ go }) {
   }
   const money = useMemo(() => {
     const bounds = boundsFor(moneyRange)
-    const today = new Date().toISOString().slice(0, 10)
-    const outstanding = unpaidLines.filter(r => inWindow(r.date, bounds))
-    const overdueCloses = openCloses.filter(r => r.date && r.date < today)
-    const dueCloses = openCloses.filter(r => r.date && r.date >= today && inWindow(r.date, bounds))
+    const cut = new Date()
+    cut.setDate(cut.getDate() - 30)
+    const cutStr = cut.toISOString().slice(0, 10)
     const sum = rows => rows.reduce((n, r) => n + (Number(r.amount) || 0), 0)
+    const sumP = rows => rows.reduce((n, r) => n + (Number(r.profit) || 0), 0)
+    const sales = invoices.filter(r => inWindow(r.date, bounds))
+    const collected = sales.filter(r => r.paid)
+    const outstanding = invoices.filter(r => !r.paid)
+    const overduePay = outstanding.filter(r => r.date && r.date < cutStr)
     return {
+      sales, salesAmt: sum(sales),
+      collected, collectedAmt: sum(collected),
+      profitAmt: sumP(sales),
       outstanding, outstandingAmt: sum(outstanding),
-      overdueCloses, overdueAmt: sum(overdueCloses),
-      dueCloses, dueAmt: sum(dueCloses),
+      overduePay, overduePayAmt: sum(overduePay),
+      pipelineAmt: pipeline.reduce((n, r) => n + (Number(r.amount) || 0), 0),
     }
-  }, [unpaidLines, openCloses, moneyRange])
+  }, [invoices, pipeline, moneyRange])
 
   function inr(n) {
     return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
@@ -403,13 +415,14 @@ export default function Dashboard({ go }) {
         <button type="button" className="btn" style={{ minHeight: 34 }} onClick={() => go('opportunities')}>Pipeline</button>
         <button type="button" className="btn" style={{ minHeight: 34 }} onClick={() => go('pnl')}>P&L</button>
       </div>
+      <div style={{ fontSize: 12, color: '#64748b', margin: '-4px 0 10px' }}>Sales, collected, and profit follow the dates above. Outstanding and overdue are what is still unpaid. Overdue means the invoice is unpaid and more than 30 days old.</div>
 
       <div className="dash-kpi" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginBottom: 10 }}>
         {[
-          { id: 'outstanding', label: 'Outstanding', value: inr(money.outstandingAmt), note: money.outstanding.length + ' unpaid invoices', tone: money.outstandingAmt > 0 ? '#d97706' : '#cbd5e1', bg: '#fffbeb', num: '#b45309' },
-          { id: 'due', label: 'Closing due', value: inr(money.dueAmt), note: money.dueCloses.length + ' deals in this window', tone: '#2563eb', bg: '#eff6ff', num: '#1d4ed8' },
-          { id: 'overdueClose', label: 'Close overdue', value: inr(money.overdueAmt), note: money.overdueCloses.length + ' past the expected date', tone: money.overdueCloses.length ? '#dc2626' : '#cbd5e1', bg: '#fef2f2', num: '#b91c1c' },
-          { id: 'tasks', label: 'Open tasks', value: Number(stats.openTasks).toLocaleString(), note: overdue.length + ' overdue now', tone: overdue.length ? '#dc2626' : '#64748b', bg: '#fff', num: '#0f172a' },
+          { id: 'sales', label: 'Sales', value: inr(money.salesAmt), note: money.sales.length + ' invoices · ex-tax', tone: '#059669', bg: '#ecfdf5', num: '#047857' },
+          { id: 'collected', label: 'Collected', value: inr(money.collectedAmt), note: money.collected.length + ' marked paid in this window', tone: '#0d9488', bg: '#f0fdfa', num: '#0f766e' },
+          { id: 'outstanding', label: 'Outstanding', value: inr(money.outstandingAmt), note: money.outstanding.length + ' unpaid · all dates', tone: '#d97706', bg: '#fffbeb', num: '#b45309' },
+          { id: 'overduePay', label: 'Overdue payments', value: inr(money.overduePayAmt), note: money.overduePay.length + ' unpaid more than 30 days', tone: money.overduePay.length ? '#dc2626' : '#cbd5e1', bg: '#fef2f2', num: '#b91c1c' },
         ].map(c => {
           const on = openPanel === c.id
           return (
@@ -429,30 +442,44 @@ export default function Dashboard({ go }) {
         <div className="card" style={{ marginBottom: 14, padding: 0, overflow: 'hidden', borderColor: '#cbd5e1' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
             <strong style={{ fontSize: 13 }}>
-              {openPanel === 'outstanding' && 'Unpaid invoices'}
-              {openPanel === 'due' && 'Deals closing in this window'}
-              {openPanel === 'overdueClose' && 'Expected close already passed'}
+              {openPanel === 'sales' && 'Sales in this window'}
+              {openPanel === 'collected' && 'Collected in this window'}
+              {openPanel === 'outstanding' && 'All unpaid invoices'}
+              {openPanel === 'overduePay' && 'Unpaid more than 30 days'}
+              {openPanel === 'pipeline' && 'Open pipeline'}
               {openPanel === 'tasks' && 'Overdue tasks'}
             </strong>
-            <button type="button" className="btn primary" style={{ minHeight: 32, fontSize: 12 }} onClick={() => go(openPanel === 'outstanding' ? 'pnl' : openPanel === 'tasks' ? 'tasks' : 'opportunities')}>Open full page</button>
+            <button type="button" className="btn primary" style={{ minHeight: 32, fontSize: 12 }} onClick={() => go(openPanel === 'pipeline' ? 'opportunities' : openPanel === 'tasks' ? 'tasks' : 'pnl')}>Open full page</button>
           </div>
           <div style={{ maxHeight: 320, overflow: 'auto' }}>
-            {openPanel === 'outstanding' && (money.outstanding.length === 0 ? <div className="empty">No unpaid invoices in this window.</div> : money.outstanding.map(r => (
+            {openPanel === 'sales' && (money.sales.length === 0 ? <div className="empty">No invoices in this window.</div> : money.sales.map(r => (
+              <button key={r.key} type="button" onClick={() => go('pnl')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                <span><strong>{r.label}</strong><span style={{ display: 'block', fontSize: 12, color: '#047857' }}>{r.ref || 'Invoice'}{r.date ? ' · ' + r.date : ''} · {r.paid ? 'Paid' : 'Unpaid'}</span></span>
+                <span style={{ fontWeight: 800, color: '#047857' }}>{inr(r.amount)}</span>
+              </button>
+            )))}
+            {openPanel === 'collected' && (money.collected.length === 0 ? <div className="empty">Nothing marked paid in this window.</div> : money.collected.map(r => (
+              <button key={r.key} type="button" onClick={() => go('pnl')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                <span><strong>{r.label}</strong><span style={{ display: 'block', fontSize: 12, color: '#0f766e' }}>{r.ref || 'Paid'}{r.date ? ' · ' + r.date : ''}</span></span>
+                <span style={{ fontWeight: 800, color: '#0f766e' }}>{inr(r.amount)}</span>
+              </button>
+            )))}
+            {openPanel === 'outstanding' && (money.outstanding.length === 0 ? <div className="empty">Nothing unpaid.</div> : money.outstanding.map(r => (
               <button key={r.key} type="button" onClick={() => go('pnl')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
                 <span><strong>{r.label}</strong><span style={{ display: 'block', fontSize: 12, color: '#92400e' }}>{r.ref || 'Unpaid'}{r.date ? ' · ' + r.date : ''}</span></span>
                 <span style={{ fontWeight: 800, color: '#b45309' }}>{inr(r.amount)}</span>
               </button>
             )))}
-            {openPanel === 'due' && (money.dueCloses.length === 0 ? <div className="empty">No expected closes in this window.</div> : money.dueCloses.map(r => (
-              <button key={r.id} type="button" onClick={() => go('opportunities')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
-                <span><strong>{r.name || r.company}</strong><span style={{ display: 'block', fontSize: 12, color: '#475569' }}>{r.company} · {r.date}</span></span>
-                <span style={{ fontWeight: 800, color: '#1d4ed8' }}>{inr(r.amount)}</span>
+            {openPanel === 'overduePay' && (money.overduePay.length === 0 ? <div className="empty">No payment is more than 30 days old.</div> : money.overduePay.map(r => (
+              <button key={r.key} type="button" onClick={() => go('pnl')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #fee2e2', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                <span><strong>{r.label}</strong><span style={{ display: 'block', fontSize: 12, color: '#b91c1c' }}>{r.ref || 'Overdue'}{r.date ? ' · invoiced ' + r.date : ''}</span></span>
+                <span style={{ fontWeight: 800, color: '#b91c1c' }}>{inr(r.amount)}</span>
               </button>
             )))}
-            {openPanel === 'overdueClose' && (money.overdueCloses.length === 0 ? <div className="empty">No overdue expected closes.</div> : money.overdueCloses.map(r => (
-              <button key={r.id} type="button" onClick={() => go('opportunities')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #fee2e2', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
-                <span><strong>{r.company || r.name}</strong><span style={{ display: 'block', fontSize: 12, color: '#b91c1c' }}>Expected {r.date}</span></span>
-                <span style={{ fontWeight: 800, color: '#b91c1c' }}>{inr(r.amount)}</span>
+            {openPanel === 'pipeline' && (pipeline.length === 0 ? <div className="empty">No open opportunities.</div> : pipeline.map(r => (
+              <button key={r.id} type="button" onClick={() => go('opportunities')} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 8, padding: '9px 12px', border: 0, borderBottom: '1px solid #f1f5f9', background: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                <span><strong>{r.name || r.company}</strong><span style={{ display: 'block', fontSize: 12, color: '#475569' }}>{r.company} · {r.stage}</span></span>
+                <span style={{ fontWeight: 800 }}>{inr(r.amount)}</span>
               </button>
             )))}
             {openPanel === 'tasks' && (overdue.length === 0 ? <div className="empty">No overdue tasks.</div> : overdue.map(t => taskRow(t, '#dc2626')))}
@@ -462,16 +489,17 @@ export default function Dashboard({ go }) {
 
       <div className="dash-ops" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8, marginBottom: 14 }}>
         {[
-          { label: 'Companies', value: stats.companies, page: 'companies' },
-          { label: 'Contacts', value: stats.contacts, page: 'contacts' },
-          { label: 'Meetings', value: stats.meetings, page: 'meetings' },
-          { label: 'Open opps', value: stats.openOpps, page: 'opportunities' },
-          { label: 'Research', value: stats.research, page: 'research' },
-          { label: 'P&L profit', value: pnlSummary ? ('₹' + Number(pnlSummary.profit || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })) : '—', page: 'pnl', raw: true },
+          { id: 'profit', label: 'Profit', value: inr(money.profitAmt), page: 'pnl', note: 'Same window' },
+          { id: 'pipeline', label: 'Open pipeline', value: inr(money.pipelineAmt), page: 'opportunities', note: pipeline.length + ' open deals', panel: true },
+          { id: 'tasks', label: 'Open tasks', value: Number(stats.openTasks).toLocaleString(), page: 'tasks', note: overdue.length + ' overdue', panel: true },
+          { label: 'Companies', value: Number(stats.companies).toLocaleString(), page: 'companies', note: 'Accounts' },
+          { label: 'Meetings', value: Number(stats.meetings).toLocaleString(), page: 'meetings', note: 'Logged' },
+          { label: 'Research', value: Number(stats.research).toLocaleString(), page: 'research', note: 'Still open' },
         ].map(c => (
-          <button key={c.label} type="button" className="card" onClick={() => go(c.page)} style={{ textAlign: 'left', cursor: 'pointer', padding: '10px 12px' }}>
+          <button key={c.label} type="button" className="card" onClick={() => c.panel ? setOpenPanel(openPanel === c.id ? '' : c.id) : go(c.page)} style={{ textAlign: 'left', cursor: 'pointer', padding: '10px 12px', borderColor: openPanel === c.id ? '#2563eb' : undefined }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>{c.label}</div>
-            <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{c.raw ? c.value : Number(c.value).toLocaleString()}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{c.value}</div>
+            <div style={{ fontSize: 11, color: '#94a3b8' }}>{c.note}</div>
           </button>
         ))}
       </div>

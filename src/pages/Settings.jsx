@@ -4,6 +4,7 @@ import { supabase } from '../supabase'
 import { PageHead, Field, Modal, Actions, Badge, CompanySearchSelect } from '../ui'
 import { getQuoteLogoUrl, resizeLogoFile, saveQuoteLogo, clearQuoteLogo, DEFAULT_LOGO_PATH } from '../lib/brandLogo'
 import { useAuth } from '../access'
+import { DEPARTMENTS } from '../constants'
 
 const STORAGE_KEY = 'hexagon_project_links'
 const VENDOR_KEY = 'hexagon_vendors'
@@ -166,6 +167,19 @@ export default function Settings() {
       <PageHead eyebrow="Workspace" title="Settings" subtitle="Logo, vendors, project links, team accounts, and company access. Team management is Admin only." />
       {msg && <div className="notice" style={{ marginBottom: 12, background: '#ecfdf5', borderColor: '#a7f3d0', color: '#065f46' }}>{msg}</div>}
       {err && <div className="notice" style={{ marginBottom: 12, background: '#fef2f2', borderColor: '#fecaca', color: '#991b1b' }}>{err}</div>}
+
+      <div className="card" style={{ marginBottom: 16, padding: 16 }}>
+        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Departments</div>
+        <p style={{ fontSize: 13, color: '#64748b', marginBottom: 10 }}>Live departments have screens. Service is reserved — the role exists, the ticket page does not, until that process is agreed.</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {DEPARTMENTS.map(d => (
+            <div key={d.id} style={{ flex: '1 1 200px', padding: '8px 10px', borderRadius: 10, border: '1px solid ' + (d.status === 'live' ? '#bbf7d0' : '#e2e8f0'), background: d.status === 'live' ? '#f0fdf4' : '#f8fafc' }}>
+              <div style={{ fontWeight: 800, fontSize: 13 }}>{d.label} <span style={{ fontWeight: 700, fontSize: 10, color: d.status === 'live' ? '#047857' : '#64748b' }}>{d.status}</span></div>
+              <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>{d.owns}</div>
+            </div>
+          ))}
+        </div>
+      </div>
 
       <div className="card" style={{ marginBottom: 20, padding: 18 }}>
         <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Quotation logo</div>

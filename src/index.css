@@ -446,3 +446,58 @@ select.input { appearance: auto; }
     min-width: 150px;
   }
 }
+
+.app-nav.collapsed { width: 76px; }
+.app-nav.collapsed .nav-brand { padding: 0 10px 16px; }
+.app-nav.collapsed .nav-brand-title,
+.app-nav.collapsed .nav-brand-eyebrow,
+.app-nav.collapsed .nav-label,
+.app-nav.collapsed .nav-group span:last-child,
+.app-nav.collapsed .nav-email,
+.app-nav.collapsed .nav-role,
+.app-nav.collapsed .nav-sign-label { display: none; }
+.app-nav.collapsed .nav-link { justify-content: center; padding: 10px 0; }
+.app-nav.collapsed .nav-group { justify-content: center; margin-left: 0; margin-right: 0; }
+.app-nav.collapsed .nav-footer { padding: 12px 8px; }
+.nav-link { display: flex; align-items: center; gap: 10px; }
+.nav-ico { width: 18px; height: 18px; flex-shrink: 0; }
+.nav-collapse {
+  position: absolute; right: 10px; top: 8px;
+  width: 28px; height: 28px; border-radius: 8px; border: 1px solid #334155;
+  background: #1e293b; color: #e2e8f0; cursor: pointer;
+}
+.app-nav.collapsed .nav-collapse { position: static; margin: 0 auto 8px; display: block; }
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; min-height: 56px;
+  background: rgba(248, 250, 252, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #e2e8f0;
+}
+.topbar-search { position: relative; flex: 1; max-width: 420px; }
+.topbar-search input { min-height: 38px; font-size: 14px; }
+.topbar-hits {
+  position: absolute; left: 0; right: 0; top: 42px;
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(15,23,42,0.08); z-index: 30; overflow: hidden;
+}
+.topbar-hits button {
+  display: block; width: 100%; text-align: left; background: #fff; border: 0;
+  padding: 8px 12px; cursor: pointer; font-size: 13px;
+}
+.topbar-hits button:hover { background: #f8fafc; }
+.topbar-actions { display: flex; gap: 6px; margin-left: auto; align-items: center; }
+.kpi-money { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 800; line-height: 1.1; }
+
+@media (max-width: 900px) {
+  .topbar { display: none; }
+  .app-nav.collapsed { width: min(86vw, 300px); }
+  .app-nav.collapsed .nav-brand-title,
+  .app-nav.collapsed .nav-brand-eyebrow,
+  .app-nav.collapsed .nav-label,
+  .app-nav.collapsed .nav-group span:last-child,
+  .app-nav.collapsed .nav-email,
+  .app-nav.collapsed .nav-role,
+  .app-nav.collapsed .nav-sign-label { display: revert; }
+}

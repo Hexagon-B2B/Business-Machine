@@ -322,6 +322,7 @@ export default function Opportunities({ go }) {
 
   async function handleCreate(e) {
     e.preventDefault()
+    if (saving) return
     setSaving(true); setErr('')
     if (!form.company_id) { setSaving(false); setErr('Select a company'); return }
     const { error } = await createOppWithOptionalTask(form, form.company_id)

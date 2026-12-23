@@ -60,6 +60,7 @@ export default function MeetingsCalls({ go }) {
 
   async function createItem(e) {
     e.preventDefault()
+    if (saving) return
     if (!form.company_id) { showFlash('Select a company.'); return }
     if (!form.subject.trim()) { showFlash('Subject is required.'); return }
     setSaving(true)
@@ -92,6 +93,7 @@ export default function MeetingsCalls({ go }) {
 
   async function saveEdit(e) {
     e.preventDefault()
+    if (saving) return
     if (!edit?.id) return
     if (!edit.subject?.trim()) { showFlash('Subject is required.'); return }
     setSaving(true)

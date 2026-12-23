@@ -283,6 +283,7 @@ export default function QuotationPanel({ opportunity, onTotalChange, onQuotesCha
   }
 
   async function handleSave(opts = {}) {
+    if (saving) return
     if (opts && typeof opts === 'object' && typeof opts.preventDefault === 'function') opts = {}
     try {
       const filled = form.items.filter(it => (it.product_name || '').trim() || (it.line_type === 'charge' && (Number(it.customer_price) || 0) > 0))

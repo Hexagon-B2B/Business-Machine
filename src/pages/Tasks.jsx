@@ -283,8 +283,8 @@ export default function Tasks({ go }) {
         onClick={e => { e.stopPropagation(); go('company', t.company_id) }}>{t.companies.name}</button>
     ) : '—' },
     { key: 'priority', label: 'Priority', render: t => <Badge tone={t.priority === 'high' ? 'red' : t.priority === 'medium' ? 'yellow' : 'gray'}>{t.priority}</Badge> },
-    { key: 'status', label: 'Status', render: t => <Badge tone={t.status === 'completed' || t.status === 'done' ? 'green' : t.status === 'in_progress' ? 'yellow' : 'blue'}>{t.status === 'completed' ? 'done' : t.status}</Badge> },
-    { key: 'due_at', label: 'Due', render: t => t.due_at ? new Date(t.due_at).toLocaleDateString() : '—' },
+    { key: 'status', label: 'Status', render: t => <Badge tone={t.status === 'completed' || t.status === 'done' ? 'green' : t.status === 'cancelled' ? 'gray' : t.status === 'in_progress' ? 'yellow' : 'blue'}>{t.status === 'cancelled' ? 'cancelled' : t.status === 'completed' ? 'done' : t.status}</Badge> },
+    { key: 'due_at', label: 'Due', render: t => { const late = t.due_at && isTaskOpen(t.status) && new Date(t.due_at) < new Date(); return <span style={{ color: late ? '#b91c1c' : 'inherit', fontWeight: late ? 800 : 400 }}>{t.due_at ? new Date(t.due_at).toLocaleDateString() : '—'}</span> } },
     { key: 'actions', label: '', render: t => isTaskOpen(t.status) ? (
       <div style={{ display: 'flex', gap: 4 }} onClick={e => e.stopPropagation()}>
         {t.status !== 'in_progress' && <button type="button" className="btn" style={{ fontSize: 11, padding: '2px 6px' }} disabled={busyId === t.id} onClick={() => setStatus(t.id, 'in_progress')}>Start</button>}

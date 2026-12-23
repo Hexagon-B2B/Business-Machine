@@ -107,8 +107,24 @@ export default function RentalBilling({ go }) {
   }, [rows, filter])
 
   async function saveMeta(o, patch) {
+    if (saving === o.id) return
     setSaving(o.id)
-    const meta = { ...(o.metadata || {}), ...patch }
+    const { data: fresh } = await supabase.from('opportunities').select('metadata').eq('id', o.id).maybeSingle()
+    const base = { ...(fresh?.metadata || o.metadata || {}) }
+    const meta = { ...base, ...patch }
+    if (Array.isArray(patch.billing_schedule) && Array.isArray(base.billing_schedule)) {
+      const localById = Object.fromEntries(patch.billing_schedule.map(p => [p.id, p]))
+      const merged = base.billing_schedule.map(p => {
+        const local = localById[p.id]
+        if (!local) return p
+        const invoice_no = (local.invoice_no || '').trim() || (p.invoice_no || '').trim()
+        return { ...p, ...local, invoice_no, invoice_date: local.invoice_date || p.invoice_date || '', status: invoice_no ? 'billed' : 'to_bill' }
+      })
+      for (const p of patch.billing_schedule) {
+        if (!merged.some(x => x.id === p.id)) merged.push(p)
+      }
+      meta.billing_schedule = merged
+    }
     const sched = meta.billing_schedule || []
     meta.invoices = sched.filter(p => (p.invoice_no || '').trim()).map(p => ({
       id: p.id, invoice_no: p.invoice_no, invoice_date: p.invoice_date || p.due || null, generated: true,

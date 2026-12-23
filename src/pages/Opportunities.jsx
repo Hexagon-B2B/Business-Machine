@@ -214,6 +214,7 @@ export default function Opportunities({ go }) {
   const [selectedIds, setSelectedIds] = useState(() => new Set())
 
   useEffect(() => { load() }, [page, sortKey, sortDir, stageFilter, view, q])
+  useEffect(() => { if (sessionStorage.getItem('hb2b_quick_add') === '1') { sessionStorage.removeItem('hb2b_quick_add'); setShowCreate(true) } }, [])
 
   useEffect(() => {
     if (!showCreate || !form.company_id) { setCreateContacts([]); return }

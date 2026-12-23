@@ -24,6 +24,7 @@ export default function MeetingsCalls({ go }) {
   const [page, setPage] = useState(1)
 
   useEffect(() => { load() }, [filter, sortKey, sortDir, page])
+  useEffect(() => { if (sessionStorage.getItem('hb2b_quick_add') === '1') { sessionStorage.removeItem('hb2b_quick_add'); setShowCreate(true) } }, [])
   function showFlash(msg) { setFlash(msg); setTimeout(() => setFlash(''), 4000) }
 
   function statusForDb(s) {

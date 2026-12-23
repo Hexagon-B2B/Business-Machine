@@ -41,6 +41,7 @@ export default function Companies({ go, access }) {
   const [ownerMap, setOwnerMap] = useState({})
 
   useEffect(() => { load() }, [page, sortKey, sortDir, lifecycle, q, access?.isAdmin, JSON.stringify(access?.visibleIds)])
+  useEffect(() => { if (sessionStorage.getItem('hb2b_quick_add') === '1') { sessionStorage.removeItem('hb2b_quick_add'); setShowCreate(true) } }, [])
 
   function setF(k, v) { setForm(f => ({ ...f, [k]: v })) }
 

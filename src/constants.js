@@ -123,6 +123,14 @@ export const TRIGGER_TYPE_LABELS = {
   meeting: 'Meeting next-action',
 }
 
+/** Departments. Live ones have screens. Reserved ones have a role only — do not build a page until the process is agreed. */
+export const DEPARTMENTS = [
+  { id: 'sales', label: 'Sales', status: 'live', owns: 'Companies, contacts, opportunities, quotations, rental' },
+  { id: 'finance', label: 'Finance', status: 'live', owns: 'P&L, rental billing, invoices on Won' },
+  { id: 'admin', label: 'Admin', status: 'live', owns: 'Team, settings, ownership transfer' },
+  { id: 'service', label: 'Service', status: 'reserved', owns: 'After-sales tickets. Role exists (service). No ticket page yet.' },
+]
+
 export const DEFAULT_TRIGGER_CONFIG = {
   maxNew: 15,
   employeeThreshold: 50,

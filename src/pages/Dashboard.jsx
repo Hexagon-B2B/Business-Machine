@@ -158,12 +158,14 @@ export default function Dashboard({ go }) {
       )).catch(() => {})
     }
     const [{ data: pnlRows }, { data: openRows }, { data: wonPay }] = await Promise.all([
-      supabase.from('pnl_lines').select('invoice_no, company_name, bill_amount, final_profit, invoice_date, payment_status'),
+      supabase.from('pnl_lines').select('invoice_no, company_name, bill_amount, final_profit, invoice_date, payment_status, line_type'),
       supabase.from('opportunities').select('id, name, deal_size, stage, companies(name)').neq('state', 'deleted').not('stage', 'in', '(won,lost)'),
-      supabase.from('opportunities').select('id, name, deal_size, metadata, companies(name)').eq('stage', 'won').neq('state', 'deleted'),
+      supabase.from('opportunities').select('id, name, deal_size, metadata, companies(name)').or('stage.eq.won,metadata->>deal_type.eq.rental').neq('state', 'deleted'),
     ])
     const byInv = new Map()
     for (const r of pnlRows || []) {
+      const lt = String(r.line_type || '').toLowerCase()
+      if (lt.includes('return') || lt === 'free' || lt.includes('free')) continue
       const inv = (r.invoice_no || '').trim()
       const key = inv || ('p-' + (r.company_name || '') + '-' + (r.invoice_date || '') + '-' + byInv.size)
       const cur = byInv.get(key) || { key, label: r.company_name || 'Invoice', ref: inv, amount: 0, profit: 0, date: String(r.invoice_date || '').slice(0, 10), paid: true, source: 'import' }
@@ -194,7 +196,7 @@ export default function Dashboard({ go }) {
           key: no ? ('s-' + no) : ('w-' + w.id),
           label: w.companies?.name || w.name || 'Won',
           ref: no || w.name || '',
-          amount: Number(w.deal_size) || money.sale,
+          amount: money.sale,
           profit: money.profit,
           date: String(inv.invoice_date || meta.invoice_date || '').slice(0, 10),
           paid,
@@ -262,51 +264,6 @@ export default function Dashboard({ go }) {
     )
   }
 
-  function WorkCard({ title, count, actionLabel, onAction, children, empty, accent }) {
-    const accentColor = accent === 'red' ? '#ef4444' : accent === 'blue' ? '#2563eb' : accent === 'slate' ? '#94a3b8' : null
-    return (
-      <div
-        className="card"
-        style={{
-          padding: '12px 14px',
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          borderLeft: accentColor ? `3px solid ${accentColor}` : undefined,
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <h2 style={sectionTitle}>{title}</h2>
-            {count > 0 && (
-              <span style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color: accent === 'red' ? '#991b1b' : accent === 'blue' ? '#1e40af' : '#475569',
-                background: accent === 'red' ? '#fee2e2' : accent === 'blue' ? '#dbeafe' : '#f1f5f9',
-                borderRadius: 999,
-                padding: '1px 7px',
-                flexShrink: 0,
-              }}>{count}</span>
-            )}
-          </div>
-          {onAction && (
-            <button type="button" className="btn" style={{ fontSize: 11, padding: '3px 9px', minHeight: 0, flexShrink: 0 }} onClick={onAction}>
-              {actionLabel || 'View'}
-            </button>
-          )}
-        </div>
-        <div style={{ flex: 1, overflow: 'auto', maxHeight: 280 }}>
-          {children || (
-            <div style={{ padding: '18px 6px', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>
-              {empty}
-            </div>
-          )}
-        </div>
-      </div>
-    )
-  }
-
   function boundsFor(range) {
     const now = new Date()
     if (range === 'all') return null
@@ -348,15 +305,6 @@ export default function Dashboard({ go }) {
   }
 
   if (loading) return <div className="loading">Loading…</div>
-
-  const kpiCards = [
-    { label: 'Companies', value: stats.companies, page: 'companies' },
-    { label: 'Contacts', value: stats.contacts, page: 'contacts' },
-    { label: 'Open tasks', value: stats.openTasks, page: 'tasks' },
-    { label: 'Meetings', value: stats.meetings, page: 'meetings' },
-    { label: 'Open opps', value: stats.openOpps, page: 'opportunities' },
-    { label: 'Research', value: stats.research, page: 'research' },
-  ]
 
   return (
     <div style={{ padding: '20px 24px', maxWidth: 1280 }}>

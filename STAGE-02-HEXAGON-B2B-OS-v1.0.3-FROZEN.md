@@ -2,7 +2,7 @@
 
 Freeze date: 25 December 2026
 Builds on: STAGE-01-HEXAGON-B2B-OS-v1.0 [FROZEN] at `39e1788c88140356f608200632470430eb9cbf95`
-Source of truth: GitHub `Hexagon-B2B/Business-Machine` branch `main` (this commit)
+Source of truth: GitHub `Hexagon-B2B/Business-Machine` branch `main`, commit `cacd0378a1aa62a33bd62694d670cc23ca13dcfb`
 Live app: https://hexagon-b2b-os.vercel.app
 Supabase project: `uigncohufvzhcgngwluj`
 Package: `hexagon-b2b-os@1.0.3`

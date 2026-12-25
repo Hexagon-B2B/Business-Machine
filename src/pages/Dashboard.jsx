@@ -4,7 +4,6 @@ import { runDailyTriggerScan, getTriggerConfig, saveTriggerConfig } from '../tri
 import { DEFAULT_TRIGGER_CONFIG } from '../constants'
 import { latestActiveQuote, lineCustomerTotal, lineTransferTotal } from '../lib/quotations'
 import { PageHead, Badge } from '../ui'
-import { loadProjectLinks } from '../lib/projectLinks'
 
 
 function softwareMoney(opp) {
@@ -54,7 +53,6 @@ export default function Dashboard({ go }) {
   const [showCfg, setShowCfg] = useState(false)
   const [cfgMsg, setCfgMsg] = useState('')
   const [moneyRange, setMoneyRange] = useState('month')
-  const [projectLinks, setProjectLinks] = useState(() => loadProjectLinks())
   const [openPanel, setOpenPanel] = useState('')
   const [workTab, setWorkTab] = useState('overdue')
   const [invoices, setInvoices] = useState([])
@@ -76,7 +74,6 @@ export default function Dashboard({ go }) {
   }, [])
 
   useEffect(() => { load() }, [])
-  useEffect(() => { setProjectLinks(loadProjectLinks()) }, [])
 
   async function load() {
     const today = new Date().toISOString().slice(0, 10)
@@ -392,17 +389,6 @@ export default function Dashboard({ go }) {
             : `Run complete — created ${result.created || 0} · already open ${result.skipped || 0} · considered ${result.considered || 0}`}
         </div>
       )}
-
-      <div className="project-strip">
-        <div className="project-strip-label">Project links</div>
-        <div className="project-strip-links">
-          {projectLinks.map(l => (
-            <a key={l.id} className="btn" href={l.url} target="_blank" rel="noreferrer" title={l.url}>{l.label}</a>
-          ))}
-          {!projectLinks.length && <span style={{ fontSize: 12, color: '#94a3b8' }}>None yet</span>}
-        </div>
-        <button type="button" className="btn" onClick={() => go('settings')}>Edit links</button>
-      </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
         {[['month', 'This month'], ['quarter', 'This quarter'], ['all', 'All dates']].map(([k, l]) => (

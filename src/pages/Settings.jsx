@@ -53,7 +53,7 @@ export default function Settings() {
   const [pickCompany, setPickCompany] = useState('')
   const [assignBusy, setAssignBusy] = useState(false)
 
-  useEffect(() => { setLinks(loadLinks()) }, [])
+  useEffect(() => { setLinks(loadProjectLinks()) }, [])
   useEffect(() => { if (isAdmin) loadTeam() }, [isAdmin])
 
   function flash(m) { setMsg(m); setErr(''); setTimeout(() => setMsg(''), 3500) }
@@ -359,7 +359,7 @@ export default function Settings() {
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 15, marginBottom: 4 }}>Project links</h2>
-        <p style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>Same shortcuts on Action Centre. Edit the label or URL, open, or remove. Defaults (GitHub, Live app) come back if they were removed.</p>
+        <p style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>Shortcuts stored in this browser. Edit the label or URL, open, or remove. Defaults (GitHub, Live app) come back if they were removed.</p>
         <div className="project-links">
           {links.map(l => (
             <div key={l.id} className="project-link-row">

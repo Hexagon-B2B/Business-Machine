@@ -1,4 +1,4 @@
-/** Shared project shortcuts. Same list in Settings and Action Centre. */
+/** Shared project shortcuts. Used by Settings only. */
 
 export const PROJECT_LINKS_KEY = 'hexagon_project_links'
 

@@ -5,24 +5,9 @@ import { PageHead, Field, Modal, Actions, Badge, CompanySearchSelect } from '../
 import { getQuoteLogoUrl, resizeLogoFile, saveQuoteLogo, clearQuoteLogo, DEFAULT_LOGO_PATH } from '../lib/brandLogo'
 import { useAuth } from '../access'
 import { DEPARTMENTS } from '../constants'
+import { loadProjectLinks, saveProjectLinks, resetProjectLinks } from '../lib/projectLinks'
 
-const STORAGE_KEY = 'hexagon_project_links'
 const VENDOR_KEY = 'hexagon_vendors'
-const DEFAULT_LINKS = [
-  { id: 'github', label: 'GitHub repo', url: 'https://github.com/Hexagon-B2B/Business-Machine' },
-  { id: 'live', label: 'Live app', url: 'https://hexagon-b2b-os.vercel.app' },
-]
-
-function loadLinks() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_LINKS.map(l => ({ ...l }))
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed) && parsed.length) return parsed
-  } catch {}
-  return DEFAULT_LINKS.map(l => ({ ...l }))
-}
-function saveLinks(links) { localStorage.setItem(STORAGE_KEY, JSON.stringify(links)) }
 function loadVendors() {
   try {
     const raw = JSON.parse(localStorage.getItem(VENDOR_KEY) || '[]')
@@ -39,7 +24,7 @@ function roleLabel(role) {
 export default function Settings() {
   const auth = useAuth()
   const isAdmin = auth?.isAdmin
-  const [links, setLinks] = useState(() => loadLinks())
+  const [links, setLinks] = useState(() => loadProjectLinks())
   const [vendors, setVendors] = useState(() => loadVendors())
   useEffect(() => {
     let cancelled = false
@@ -87,14 +72,20 @@ export default function Settings() {
     const l = label.trim(); let u = url.trim()
     if (!l || !u) { flash('Label and URL are required.'); return }
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u
-    const next = [...links, { id: 'custom_' + Date.now(), label: l, url: u }]
-    setLinks(next); saveLinks(next); setLabel(''); setUrl(''); flash('Link added.')
+    const next = saveProjectLinks([...links, { id: 'custom_' + Date.now(), label: l, url: u }])
+    setLinks(next); setLabel(''); setUrl(''); flash('Link added.')
   }
   function removeLink(id) {
-    const next = links.filter(x => x.id !== id); setLinks(next); saveLinks(next); flash('Link removed.')
+    const next = saveProjectLinks(links.filter(x => x.id !== id))
+    setLinks(next); flash('Link removed.')
+  }
+  function updateLink(id, patch) {
+    const next = saveProjectLinks(links.map(x => x.id === id ? { ...x, ...patch } : x))
+    setLinks(next)
   }
   function resetDefaults() {
-    const next = DEFAULT_LINKS.map(l => ({ ...l })); setLinks(next); saveLinks(next); flash('Reset to defaults.')
+    const next = resetProjectLinks()
+    setLinks(next); flash('Reset to GitHub and Live app.')
   }
 
   async function createTeamUser(e) {
@@ -366,32 +357,26 @@ export default function Settings() {
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16, maxWidth: 720 }}>
+      <div className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 15, marginBottom: 4 }}>Project links</h2>
-        <p style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>Shortcuts stored in this browser. Open, edit the label or URL, or remove.</p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+        <p style={{ fontSize: 13, color: '#64748b', marginBottom: 12 }}>Same shortcuts on Action Centre. Edit the label or URL, open, or remove. Defaults (GitHub, Live app) come back if they were removed.</p>
+        <div className="project-links">
           {links.map(l => (
-            <div key={l.id} style={{ display: 'grid', gridTemplateColumns: '140px 1fr auto auto', gap: 8, alignItems: 'center', padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10 }}>
-              <input className="input" style={{ minHeight: 36, fontWeight: 600 }} value={l.label} onChange={e => {
-                const next = links.map(x => x.id === l.id ? { ...x, label: e.target.value } : x)
-                setLinks(next); saveLinks(next)
-              }} />
-              <input className="input" style={{ minHeight: 36, fontSize: 13 }} value={l.url} onChange={e => {
-                const next = links.map(x => x.id === l.id ? { ...x, url: e.target.value } : x)
-                setLinks(next); saveLinks(next)
-              }} />
-              <a className="btn" href={l.url} target="_blank" rel="noreferrer" style={{ minHeight: 36, fontSize: 12 }}>Open</a>
-              <button type="button" className="btn" style={{ minHeight: 36, fontSize: 12 }} onClick={() => removeLink(l.id)}>Remove</button>
+            <div key={l.id} className="project-link-row">
+              <input className="input" aria-label="Label" value={l.label} onChange={e => updateLink(l.id, { label: e.target.value })} />
+              <input className="input" aria-label="URL" value={l.url} onChange={e => updateLink(l.id, { url: e.target.value })} />
+              <a className="btn primary" href={l.url} target="_blank" rel="noreferrer">Open</a>
+              <button type="button" className="btn" onClick={() => removeLink(l.id)}>Remove</button>
             </div>
           ))}
           {!links.length && <div style={{ fontSize: 13, color: '#94a3b8' }}>No links yet.</div>}
         </div>
-        <form onSubmit={addLink} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ flex: 1, minWidth: 120 }}>
+        <form onSubmit={addLink} className="project-link-add">
+          <div style={{ flex: 1, minWidth: 140 }}>
             <label className="label">Label</label>
             <input className="input" value={label} onChange={e => setLabel(e.target.value)} placeholder="e.g. Grok" />
           </div>
-          <div style={{ flex: 2, minWidth: 180 }}>
+          <div style={{ flex: 2, minWidth: 200 }}>
             <label className="label">URL</label>
             <input className="input" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" />
           </div>

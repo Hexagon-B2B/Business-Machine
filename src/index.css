@@ -555,3 +555,60 @@ select.input { appearance: auto; }
   .invoice-input { font-size: 18px; }
   .page-head h1 { font-size: 20px !important; }
 }
+
+/* —— Project links (Action Centre strip + Settings) —— */
+.project-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #d8e0ea;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.project-strip-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+  flex-shrink: 0;
+}
+.project-strip-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+  align-items: center;
+}
+.project-strip .btn { min-height: 40px; }
+.project-links { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.project-link-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.project-link-add {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+@media (max-width: 900px) {
+  .project-strip { align-items: stretch; }
+  .project-strip-links { width: 100%; }
+  .project-strip-links .btn { flex: 1 1 140px; }
+  .project-link-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .project-link-row .input { grid-column: 1 / -1; }
+  .project-link-row .btn { min-height: 44px; }
+}

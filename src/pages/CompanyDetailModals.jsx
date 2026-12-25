@@ -37,10 +37,14 @@ export default function CompanyDetailModals(p) {
               <Field label="Mobile"><input className="input" value={cForm.phone} onChange={e => setCForm({ ...cForm, phone: e.target.value })} /></Field>
               <Field label="Mobile 2"><input className="input" value={cForm.phone_mobile_2} onChange={e => setCForm({ ...cForm, phone_mobile_2: e.target.value })} /></Field>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }} className="form-row-2">
               <Field label="Landline"><input className="input" value={cForm.phone_landline} onChange={e => setCForm({ ...cForm, phone_landline: e.target.value })} /></Field>
               <Field label="Extension"><input className="input" value={cForm.phone_extension} onChange={e => setCForm({ ...cForm, phone_extension: e.target.value })} /></Field>
             </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 12px', minHeight: 44, fontSize: 14, cursor: 'pointer' }}>
+              <input type="checkbox" checked={!!cForm.promo_opt_out} onChange={e => setCForm({ ...cForm, promo_opt_out: e.target.checked })} style={{ width: 20, height: 20 }} />
+              No promo / do not send promotions
+            </label>
             <Actions saving={saving} onCancel={() => setShowContact(false)} label="Save contact" />
           </form>
         </Modal>
@@ -62,10 +66,14 @@ export default function CompanyDetailModals(p) {
               <Field label="Mobile"><input className="input" value={editContact.phone || ''} onChange={e => setEditContact({ ...editContact, phone: e.target.value })} /></Field>
               <Field label="Mobile 2"><input className="input" value={editContact.phone_mobile_2 || ''} onChange={e => setEditContact({ ...editContact, phone_mobile_2: e.target.value })} /></Field>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }} className="form-row-2">
               <Field label="Landline"><input className="input" value={editContact.phone_landline || ''} onChange={e => setEditContact({ ...editContact, phone_landline: e.target.value })} /></Field>
               <Field label="Extension"><input className="input" value={editContact.phone_extension || ''} onChange={e => setEditContact({ ...editContact, phone_extension: e.target.value })} /></Field>
             </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 12px', minHeight: 44, fontSize: 14, cursor: 'pointer' }}>
+              <input type="checkbox" checked={!!(editContact.promo_opt_out || (editContact.metadata && editContact.metadata.promo_opt_out))} onChange={e => setEditContact({ ...editContact, promo_opt_out: e.target.checked })} style={{ width: 20, height: 20 }} />
+              No promo / do not send promotions
+            </label>
             <Actions saving={saving} onCancel={() => setEditContact(null)} label="Save contact" />
           </form>
         </Modal>

@@ -548,7 +548,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
         {(stage === 'confirmed' || stage === 'approved' || stage === 'won') && (
           <div style={{ marginTop: 8 }}>
             <Field label={stage === 'won' ? 'Purchase order no *' : 'Purchase order no'}>
-              <input className="input" required={stage === 'won'} value={row.purchase_order_no || ''} onChange={e => setRow({ ...row, purchase_order_no: e.target.value })} placeholder={stage === 'confirmed' ? 'Optional — enter PO if received' : (stage === 'approved' ? 'Optional on DC — enter if the PO has arrived' : '')} />
+              <input className="input invoice-input" required={stage === 'won'} value={row.purchase_order_no || ''} onChange={e => setRow({ ...row, purchase_order_no: e.target.value })} placeholder={stage === 'confirmed' ? 'Optional — enter PO if received' : (stage === 'approved' ? 'Optional on DC — enter if the PO has arrived' : '')} />
             </Field>
             {(stage === 'won' || (row.metadata && row.metadata.deal_type === 'rental')) && <div style={{ marginTop: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -565,14 +565,14 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
                 </div>
               )}
               {(row.invoices || []).map((inv, idx) => (
-                <div key={inv.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr 160px auto', gap: 8, marginBottom: 8, alignItems: 'end' }}>
-                  <Field label={idx === 0 ? 'Invoice no' : `Invoice no ${idx + 1}`}>
-                    <input className="input" value={inv.invoice_no || ''} onChange={e => setRow(r => ({ ...r, invoices: (r.invoices || []).map(x => x.id === inv.id ? { ...x, invoice_no: e.target.value } : x) }))} />
+                <div key={inv.id || idx} className="invoice-row">
+                  <Field label={idx === 0 ? 'Invoice number *' : `Invoice number ${idx + 1}`}>
+                    <input className="input invoice-input" inputMode="text" autoComplete="off" value={inv.invoice_no || ''} onChange={e => setRow(r => ({ ...r, invoices: (r.invoices || []).map(x => x.id === inv.id ? { ...x, invoice_no: e.target.value } : x) }))} placeholder="Enter invoice number" />
                   </Field>
                   <Field label="Invoice date">
-                    <input className="input" type="date" value={String(inv.invoice_date || '').slice(0, 10)} onChange={e => setRow(r => ({ ...r, invoices: (r.invoices || []).map(x => x.id === inv.id ? { ...x, invoice_date: e.target.value } : x) }))} />
+                    <input className="input invoice-input" type="date" value={String(inv.invoice_date || '').slice(0, 10)} onChange={e => setRow(r => ({ ...r, invoices: (r.invoices || []).map(x => x.id === inv.id ? { ...x, invoice_date: e.target.value } : x) }))} />
                   </Field>
-                  <button type="button" className="btn" style={{ fontSize: 12, color: '#991b1b', marginBottom: 2 }} disabled={(row.invoices || []).length <= 1} onClick={() => setRow(r => ({ ...r, invoices: (r.invoices || []).filter(x => x.id !== inv.id) }))}>Remove</button>
+                  <button type="button" className="btn" style={{ fontSize: 13, color: '#991b1b', minHeight: 44 }} disabled={(row.invoices || []).length <= 1} onClick={() => setRow(r => ({ ...r, invoices: (r.invoices || []).filter(x => x.id !== inv.id) }))}>Remove</button>
                 </div>
               ))}
             </div>}

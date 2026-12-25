@@ -34,6 +34,7 @@ export default function Contacts({ go }) {
   const [q, setQ] = useState('')
   const [lifecycle, setLifecycle] = useState('all')
   const [statusFilter, setStatusFilter] = useState('active')
+  const [promoFilter, setPromoFilter] = useState('all')
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState('full_name')
   const [sortDir, setSortDir] = useState('asc')
@@ -43,7 +44,7 @@ export default function Contacts({ go }) {
   const [moveForm, setMoveForm] = useState({ mode: 'left', new_company_id: '', job_title: '', role: '', notes: '', left_reason: '' })
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { load() }, [page, sortKey, sortDir, lifecycle, q, statusFilter])
+  useEffect(() => { load() }, [page, sortKey, sortDir, lifecycle, q, statusFilter, promoFilter])
 
   async function load() {
     setLoading(true)
@@ -112,8 +113,13 @@ export default function Contacts({ go }) {
       } else if (statusFilter === 'left') {
         rows = rows.filter(r => r.contact_status === 'left')
       }
+      if (promoFilter === 'no_promo') {
+        rows = rows.filter(r => r.metadata && r.metadata.promo_opt_out)
+      } else if (promoFilter === 'promo') {
+        rows = rows.filter(r => !(r.metadata && r.metadata.promo_opt_out))
+      }
       setItems(rows)
-      setTotal(res2.count || rows.length)
+      setTotal(rows.length)
       setLoading(false)
       return
     }
@@ -122,8 +128,13 @@ export default function Contacts({ go }) {
     if (lifecycle !== 'all') {
       rows = rows.filter(r => r.companies?.lifecycle_status === lifecycle)
     }
+    if (promoFilter === 'no_promo') {
+      rows = rows.filter(r => r.metadata && r.metadata.promo_opt_out)
+    } else if (promoFilter === 'promo') {
+      rows = rows.filter(r => !(r.metadata && r.metadata.promo_opt_out))
+    }
     setItems(rows)
-    setTotal(count || 0)
+    setTotal(promoFilter === 'all' ? (count || 0) : rows.length)
     setLoading(false)
   }
 
@@ -286,6 +297,11 @@ export default function Contacts({ go }) {
     } else if (statusFilter === 'left') {
       rows = rows.filter(r => r.contact_status === 'left')
     }
+    if (promoFilter === 'no_promo') {
+      rows = rows.filter(r => r.metadata && r.metadata.promo_opt_out)
+    } else if (promoFilter === 'promo') {
+      rows = rows.filter(r => !(r.metadata && r.metadata.promo_opt_out))
+    }
 
     if (exportMode === 'phone') {
       rows = rows.filter(r => r.phone || r.phone_mobile_2 || r.phone_landline)
@@ -325,8 +341,9 @@ export default function Contacts({ go }) {
 
     const stage = lifecycle === 'all' ? 'all' : lifecycle
     const st = statusFilter === 'all' ? 'allstatus' : statusFilter
+    const pr = promoFilter === 'all' ? 'allpromo' : promoFilter
     const stamp = new Date().toISOString().slice(0, 10)
-    downloadCsv(`contacts_${stage}_${st}_${exportMode}_${stamp}.csv`, headers, mapped)
+    downloadCsv(`contacts_${stage}_${st}_${pr}_${exportMode}_${stamp}.csv`, headers, mapped)
     setFlash(`Exported ${mapped.length} contact(s) (${exportMode}).`)
     setTimeout(() => setFlash(''), 4000)
   }
@@ -341,6 +358,9 @@ export default function Contacts({ go }) {
           {r.full_name || '—'}
           {(r.contact_status || 'active') === 'left' && (
             <span style={{ marginLeft: 6 }}><Badge tone="gray">Left</Badge></span>
+          )}
+          {(r.metadata && r.metadata.promo_opt_out) && (
+            <span style={{ marginLeft: 6 }}><Badge tone="yellow">No promo</Badge></span>
           )}
         </span>
       ),
@@ -447,6 +467,16 @@ export default function Contacts({ go }) {
           { value: 'active', label: 'Active' },
           { value: 'left', label: 'Left / former' },
           { value: 'all', label: 'All statuses' },
+        ]}
+      />
+
+      <FilterTabs
+        value={promoFilter}
+        onChange={v => { setPromoFilter(v); setPage(1) }}
+        options={[
+          { value: 'all', label: 'All promo' },
+          { value: 'promo', label: 'Promo OK' },
+          { value: 'no_promo', label: 'No promo' },
         ]}
       />
 

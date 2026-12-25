@@ -501,3 +501,57 @@ select.input { appearance: auto; }
   .app-nav.collapsed .nav-role,
   .app-nav.collapsed .nav-sign-label { display: revert; }
 }
+
+/* —— Stage 02 phone usability —— */
+.invoice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(140px, 0.8fr) auto;
+  gap: 10px;
+  margin-bottom: 10px;
+  align-items: end;
+}
+.invoice-input {
+  min-height: 48px;
+  font-size: 16px;
+  padding: 12px 14px;
+}
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+@media (max-width: 900px) {
+  .invoice-row {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+  .invoice-input {
+    min-height: 52px;
+    font-size: 17px;
+    padding: 14px 14px;
+  }
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+  .modal-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 92dvh;
+    border-radius: 16px 16px 0 0;
+    margin-top: auto;
+  }
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-close {
+    min-width: 48px !important;
+    min-height: 48px !important;
+  }
+  .toolbar .btn {
+    min-height: 44px;
+  }
+  .label { font-size: 13px; }
+  input[type="checkbox"] { width: 20px; height: 20px; }
+}
+@media (max-width: 480px) {
+  .invoice-input { font-size: 18px; }
+  .page-head h1 { font-size: 20px !important; }
+}

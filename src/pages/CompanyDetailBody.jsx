@@ -124,12 +124,12 @@ export default function CompanyDetailBody(p) {
             <tbody>
               {(activeContacts || contacts || []).map(ct => (
                 <tr key={ct.id}>
-                  <td style={{ fontWeight: 600 }}>{ct.full_name}</td>
+                  <td style={{ fontWeight: 600 }}>{ct.full_name}{(ct.metadata && ct.metadata.promo_opt_out) && <span style={{ marginLeft: 6 }}><Badge tone="yellow">No promo</Badge></span>}</td>
                   <td>{ct.job_title || '—'}</td>
                   <td style={{ fontSize: 12 }}>{phoneLine(ct)}</td>
                   <td>{ct.email || '—'}</td>
                   <td>
-                    <button type="button" className="btn" style={{ fontSize: 11, marginRight: 4 }} onClick={() => setEditContact({ ...ct, salutation: (ct.metadata && ct.metadata.salutation) || '' })}>Edit</button>
+                    <button type="button" className="btn" style={{ fontSize: 11, marginRight: 4 }} onClick={() => setEditContact({ ...ct, salutation: (ct.metadata && ct.metadata.salutation) || '', promo_opt_out: !!(ct.metadata && ct.metadata.promo_opt_out) })}>Edit</button>
                     <button type="button" className="btn" style={{ fontSize: 11 }} onClick={() => openMove(ct)}>Move</button>
                   </td>
                 </tr>

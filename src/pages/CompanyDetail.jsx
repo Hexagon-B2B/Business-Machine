@@ -29,7 +29,7 @@ export default function CompanyDetail({ id, go, access }) {
   const [showTask, setShowTask] = useState(false)
   const [showMeeting, setShowMeeting] = useState(false)
   const [showOpp, setShowOpp] = useState(false)
-  const [cForm, setCForm] = useState({ full_name: '', job_title: '', role: '', email: '', phone: '', phone_mobile_2: '', phone_landline: '', phone_extension: '', salutation: '' })
+  const [cForm, setCForm] = useState({ full_name: '', job_title: '', role: '', email: '', phone: '', phone_mobile_2: '', phone_landline: '', phone_extension: '', salutation: '', promo_opt_out: false })
   const [tForm, setTForm] = useState({ title: '', description: '', priority: 'medium', due_at: '', contact_id: '' })
   const [mForm, setMForm] = useState({ type: 'call', subject: '', description: '', outcome: '', next_action: '', scheduled_at: '', status: 'open', contact_id: '' })
   const [oForm, setOForm] = useState(() => emptyOppForm())
@@ -162,7 +162,7 @@ export default function CompanyDetail({ id, go, access }) {
     e.preventDefault()
     if (saving) return
     setSaving(true)
-    const meta = { ...(editContact.metadata || {}), salutation: editContact.salutation || (editContact.metadata && editContact.metadata.salutation) || '' }
+    const meta = { ...(editContact.metadata || {}), salutation: editContact.salutation || (editContact.metadata && editContact.metadata.salutation) || '', promo_opt_out: !!(editContact.promo_opt_out || (editContact.metadata && editContact.metadata.promo_opt_out)) }
     const { error } = await supabase.from('contacts').update({
       full_name: editContact.full_name, job_title: editContact.job_title || null, role: editContact.role || null,
       email: editContact.email || null, phone: editContact.phone || null, phone_mobile_2: editContact.phone_mobile_2 || null,
@@ -192,10 +192,11 @@ export default function CompanyDetail({ id, go, access }) {
   }
   async function addContact(e) {
     e.preventDefault(); if (!cForm.full_name.trim()) return; setSaving(true)
-    const meta = cForm.salutation ? { salutation: cForm.salutation } : {}
+    const meta = { promo_opt_out: !!cForm.promo_opt_out }
+    if (cForm.salutation) meta.salutation = cForm.salutation
     const { error } = await supabase.from('contacts').insert({ company_id: id, full_name: cForm.full_name.trim(), job_title: cForm.job_title || null, role: cForm.role || null, email: cForm.email || null, phone: cForm.phone || null, phone_mobile_2: cForm.phone_mobile_2 || null, phone_landline: cForm.phone_landline || null, phone_extension: cForm.phone_extension || null, metadata: meta, contact_status: 'active', state: 'active' })
     setSaving(false)
-    if (error) showFlash(error.message); else { setShowContact(false); setCForm({ full_name: '', job_title: '', role: '', email: '', phone: '', phone_mobile_2: '', phone_landline: '', phone_extension: '', salutation: '' }); load() }
+    if (error) showFlash(error.message); else { setShowContact(false); setCForm({ full_name: '', job_title: '', role: '', email: '', phone: '', phone_mobile_2: '', phone_landline: '', phone_extension: '', salutation: '', promo_opt_out: false }); load() }
   }
   async function addTask(e) {
     e.preventDefault()

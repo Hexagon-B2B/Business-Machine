@@ -5,6 +5,56 @@ import { Field, Actions, Badge, CompanySearchSelect } from '../ui'
 import QuotationPanel from './QuotationPanel'
 import { latestActiveQuote, removedItemsFromQuotes, quoteCustomerTotal, syncUpgradeQty, saveQuotation } from '../lib/quotations'
 
+
+function emptyTransport() {
+  return {
+    from_location: '', to_location: '',
+    pickup: { by: 'us', operator: '', cost: '' },
+    send_to_office: { method: 'own', cost: '', notes: '' },
+    packing: { needed: false, cost: '', done_by: 'us' },
+    transporter: { name: '', cost: '' },
+    destination_extra: { description: '', cost: '', notes: '' },
+    customer_charge: '',
+  }
+}
+function transportChargeItems(t) {
+  const items = []
+  function add(name, cost, vendor) {
+    const c = Number(cost)
+    if (!c || c <= 0 || Number.isNaN(c)) return
+    items.push({
+      id: 'tmp_' + Math.random().toString(36).slice(2, 9),
+      line_type: 'charge',
+      charge_kind: 'transport',
+      product_name: name,
+      quantity: 1,
+      transfer_price: c,
+      customer_price: c,
+      vendor: vendor || '',
+      billing: 'on_bill',
+    })
+  }
+  const p = t.pickup || {}
+  if (p.by === 'other') add('Pickup — ' + (p.operator || 'Other'), p.cost, p.operator)
+  else if (Number(p.cost) > 0) add('Pickup — Us', p.cost)
+  const s = t.send_to_office || {}
+  if (s.method !== 'direct') add('Send to transporter office' + (s.method ? ' (' + s.method + ')' : ''), s.cost)
+  const pk = t.packing || {}
+  if (pk.needed) add('Packing' + (pk.done_by === 'transporter' ? ' (transporter)' : ''), pk.cost)
+  const tr = t.transporter || {}
+  add('Transport to destination' + (tr.name ? ' — ' + tr.name : ''), tr.cost, tr.name)
+  const de = t.destination_extra || {}
+  if ((de.description || '').trim() || Number(de.cost) > 0) add('Destination extra — ' + ((de.description || 'Exceptional').trim()), de.cost)
+  const sum = items.reduce((n, it) => n + Number(it.transfer_price), 0)
+  const chargeRaw = t.customer_charge
+  const charge = chargeRaw !== '' && chargeRaw != null && !Number.isNaN(Number(chargeRaw)) ? Number(chargeRaw) : sum
+  if (items.length && sum > 0 && Math.abs(charge - sum) > 0.009) {
+    const ratio = charge / sum
+    items.forEach(it => { it.customer_price = Math.round(Number(it.transfer_price) * ratio * 100) / 100 })
+  }
+  return items
+}
+
 export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved, goCompany, onBack, onCopied }) {
   const close = onClose || onBack
   const [row, setRow] = useState(null)
@@ -68,6 +118,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       invoices: (Array.isArray(opportunity.metadata?.invoices) && opportunity.metadata.invoices.length)
         ? opportunity.metadata.invoices.map(i => ({ id: i.id || ('inv_' + Math.random().toString(36).slice(2, 8)), invoice_no: i.invoice_no || '', invoice_date: i.invoice_date || '' }))
         : [{ id: 'inv_1', invoice_no: opportunity.metadata?.invoice_no || opportunity.invoice_no || '', invoice_date: (opportunity.metadata?.invoice_date || opportunity.invoice_date || '') }],
+      transport: { ...emptyTransport(), ...(opportunity.metadata?.transport || {}) },
     })
   }, [opportunity?.id])
 
@@ -128,8 +179,10 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       }
     }
     setSaving(true)
+    const isTransport = (row.metadata?.deal_type === 'transport')
     const meta = {
       ...(row.metadata || {}),
+      transport: isTransport ? (row.transport || emptyTransport()) : (row.metadata?.transport || null),
       next_action: row.next_action || null,
       next_action_due: row.next_action_due || null,
       solution: row.solution || null,
@@ -171,7 +224,28 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
       const billed = String(meta.invoice_date || new Date().toISOString()).slice(0, 10)
       await supabase.from('companies').update({ last_billed_at: billed }).eq('id', row.company_id)
     }
-    setFlash('Saved')
+    if (isTransport) {
+      const items = transportChargeItems(row.transport || emptyTransport())
+      if (items.length) {
+        const latest = latestActiveQuote(quotesForOrder())
+        const qOpts = {
+          opportunityId: row.id,
+          companyId: row.company_id,
+          status: 'draft',
+          items,
+        }
+        if (latest && String(latest.status || '') === 'draft') qOpts.updateQuoteId = latest.id
+        const { error: qErr } = await saveQuotation(qOpts)
+        if (qErr) setFlash('Saved deal. Quote lines failed: ' + (qErr.message || ''))
+        else {
+          const total = items.reduce((n, it) => n + Number(it.customer_price || 0), 0)
+          await supabase.from('opportunities').update({ deal_size: total }).eq('id', row.id)
+          setRow(r => r ? { ...r, deal_size: total } : r)
+          await refreshQuotes()
+          setFlash('Saved — transport costs written as quote charges')
+        }
+      } else setFlash('Saved')
+    } else setFlash('Saved')
     if (onSaved) onSaved()
   }
 
@@ -465,7 +539,7 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
           <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
             {opportunity?.companies?.name || opportunity?.companies?.legal_name || 'Company'}
           </div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>{oppStageLabel(stage)} · Deal details · Quotations{(opportunity?.metadata?.deal_type === 'rental') ? ' · Rental (' + ({ monthly: 'Monthly', quarterly: 'Quarterly', half_year: 'Half year' }[opportunity.metadata.rental_cycle] || 'Monthly') + ')' : ''}</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{oppStageLabel(stage)} · Deal details · Quotations{(opportunity?.metadata?.deal_type === 'rental') ? ' · Rental (' + ({ monthly: 'Monthly', quarterly: 'Quarterly', half_year: 'Half year' }[opportunity.metadata.rental_cycle] || 'Monthly') + ')' : ''}{(opportunity?.metadata?.deal_type === 'transport') ? ' · Transport' : ''}</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn" onClick={openCopy}>Copy as new</button>
@@ -521,6 +595,94 @@ export function OpportunityDetail({ opportunity, contacts = [], onClose, onSaved
         <Field label="Deal name">
           <input className="input" value={row.name || ''} readOnly tabIndex={-1} style={{ background: '#fff', color: '#0f172a', fontWeight: 600 }} />
         </Field>
+        {row.metadata?.deal_type === 'transport' && (
+          <div style={{ margin: '8px 0 14px', padding: 12, background: '#fff', border: '1px solid #99f6e4', borderRadius: 10 }}>
+            <div style={{ fontWeight: 800, color: '#0f766e', marginBottom: 10 }}>Transport stages</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <Field label="From location">
+                <input className="input" value={row.transport?.from_location || ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), from_location: e.target.value } }))} />
+              </Field>
+              <Field label="To location">
+                <input className="input" value={row.transport?.to_location || ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), to_location: e.target.value } }))} />
+              </Field>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 13, margin: '6px 0 4px' }}>1. Pickup</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+              <Field label="By">
+                <select className="input" value={row.transport?.pickup?.by || 'us'} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), pickup: { ...(r.transport?.pickup || {}), by: e.target.value } } }))}>
+                  <option value="us">Us</option>
+                  <option value="other">Other</option>
+                </select>
+              </Field>
+              {(row.transport?.pickup?.by || 'us') === 'other' && (
+                <Field label="Operator">
+                  <input className="input" value={row.transport?.pickup?.operator || ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), pickup: { ...(r.transport?.pickup || {}), operator: e.target.value } } }))} />
+                </Field>
+              )}
+              <Field label="Cost (transfer price)">
+                <input className="input" type="number" value={row.transport?.pickup?.cost ?? ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), pickup: { ...(r.transport?.pickup || {}), cost: e.target.value } } }))} />
+              </Field>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 13, margin: '6px 0 4px' }}>2. Send to transporter office</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <Field label="How">
+                <select className="input" value={row.transport?.send_to_office?.method || 'own'} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), send_to_office: { ...(r.transport?.send_to_office || {}), method: e.target.value } } }))}>
+                  <option value="own">Own vehicle</option>
+                  <option value="porter">Porter</option>
+                  <option value="other">Other</option>
+                  <option value="direct">Direct from client (skip)</option>
+                </select>
+              </Field>
+              <Field label="Cost (transfer price)">
+                <input className="input" type="number" disabled={(row.transport?.send_to_office?.method || '') === 'direct'} value={row.transport?.send_to_office?.cost ?? ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), send_to_office: { ...(r.transport?.send_to_office || {}), cost: e.target.value } } }))} />
+              </Field>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 13, margin: '6px 0 4px' }}>3. Packing</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+              <Field label="Needed">
+                <select className="input" value={row.transport?.packing?.needed ? 'yes' : 'no'} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), packing: { ...(r.transport?.packing || {}), needed: e.target.value === 'yes' } } }))}>
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
+                </select>
+              </Field>
+              {row.transport?.packing?.needed && (
+                <>
+                  <Field label="Cost (transfer price)">
+                    <input className="input" type="number" value={row.transport?.packing?.cost ?? ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), packing: { ...(r.transport?.packing || {}), cost: e.target.value } } }))} />
+                  </Field>
+                  <Field label="Done by">
+                    <select className="input" value={row.transport?.packing?.done_by || 'us'} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), packing: { ...(r.transport?.packing || {}), done_by: e.target.value } } }))}>
+                      <option value="us">Us</option>
+                      <option value="transporter">Transporter</option>
+                    </select>
+                  </Field>
+                </>
+              )}
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 13, margin: '6px 0 4px' }}>4. Transporter to destination</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <Field label="Transporter name">
+                <input className="input" value={row.transport?.transporter?.name || ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), transporter: { ...(r.transport?.transporter || {}), name: e.target.value } } }))} />
+              </Field>
+              <Field label="Cost (transfer price)">
+                <input className="input" type="number" value={row.transport?.transporter?.cost ?? ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), transporter: { ...(r.transport?.transporter || {}), cost: e.target.value } } }))} />
+              </Field>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 13, margin: '6px 0 4px' }}>5. Additional cost at destination (exceptional)</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <Field label="Description">
+                <input className="input" value={row.transport?.destination_extra?.description || ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), destination_extra: { ...(r.transport?.destination_extra || {}), description: e.target.value } } }))} />
+              </Field>
+              <Field label="Cost (transfer price)">
+                <input className="input" type="number" value={row.transport?.destination_extra?.cost ?? ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), destination_extra: { ...(r.transport?.destination_extra || {}), cost: e.target.value } } }))} />
+              </Field>
+            </div>
+            <Field label="Customer charge (leave blank to use sum of costs)">
+              <input className="input" type="number" value={row.transport?.customer_charge ?? ''} onChange={e => setRow(r => ({ ...r, transport: { ...(r.transport || emptyTransport()), customer_charge: e.target.value } }))} />
+            </Field>
+            <div style={{ fontSize: 11, color: '#64748b' }}>Saving writes these costs as quotation charge lines (transfer price). Existing quote math and P&L rules apply.</div>
+          </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Stage">
             <select

@@ -24,8 +24,17 @@ export function buildOppCreatePayload({ company_id, form }) {
       next_action: (form.next_action || '').trim() || null,
       next_action_due: form.next_action_due || null,
       solution: (form.solution || '').trim() || null,
-      deal_type: form.deal_type === 'rental' ? 'rental' : 'sale',
+      deal_type: form.deal_type === 'rental' ? 'rental' : form.deal_type === 'transport' ? 'transport' : 'sale',
       rental_cycle: form.deal_type === 'rental' ? (form.rental_cycle || 'monthly') : null,
+      transport: form.deal_type === 'transport' ? {
+        from_location: '', to_location: '',
+        pickup: { by: 'us', operator: '', cost: '' },
+        send_to_office: { method: 'own', cost: '', notes: '' },
+        packing: { needed: false, cost: '', done_by: 'us' },
+        transporter: { name: '', cost: '' },
+        destination_extra: { description: '', cost: '', notes: '' },
+        customer_charge: '',
+      } : null,
     },
   }
 }
@@ -59,6 +68,7 @@ export function OpportunityCreateFields({ form, setForm, contacts = [] }) {
           <select className="input" value={form.deal_type || 'sale'} onChange={e => setForm({ ...form, deal_type: e.target.value })}>
             <option value="sale">Sale</option>
             <option value="rental">Rental</option>
+            <option value="transport">Transport</option>
           </select>
         </Field>
         {(form.deal_type || 'sale') === 'rental' ? (
@@ -69,6 +79,10 @@ export function OpportunityCreateFields({ form, setForm, contacts = [] }) {
               <option value="half_year">Half year</option>
             </select>
           </Field>
+        ) : (form.deal_type === 'transport') ? (
+          <div style={{ fontSize: 12, color: '#0f766e', alignSelf: 'end', paddingBottom: 8 }}>
+            Transport costs are entered on the opportunity after it is saved.
+          </div>
         ) : <div />}
       </div>
       <Field label="Requirement *"><textarea className="input" required rows={3} value={form.requirement_description} onChange={e => setForm({ ...form, requirement_description: e.target.value })} /></Field>
